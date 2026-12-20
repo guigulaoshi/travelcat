@@ -1,0 +1,79 @@
+// 旅行模板：示例能过校验并生成页面，常见写错能被校验拦下
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, writeFile, cp } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { validateTrip } from '../scripts/validate.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const example = JSON.parse(await readFile(path.join(root, 'example', 'trip.json'), 'utf8'));
+
+test('示例行程没有错误', () => {
+  const { errors } = validateTrip(example);
+  assert.deepEqual(errors, []);
+});
+
+test('常见写错逐条报出路径', () => {
+  const bad = structuredClone(example);
+  bad.days[0].segments[0].kind = 'walk';
+  bad.days[0].segments[1].place = 'nowhere';
+  bad.days[0].segments[2].end = '9:5';
+  bad.bookings[0].status = 'done';
+  bad.places.hotel.pos = [135.7, 35.0, 1];
+  bad.checklist[1].items[0].id = bad.checklist[0].items[0].id;
+  const { errors } = validateTrip(bad);
+  const joined = errors.join('\n');
+  for (const p of ['$.days[0].segments[0].kind', '$.days[0].segments[1].place', '$.days[0].segments[2].end', '$.bookings[0].status', '$.places.hotel.pos', '$.checklist[1].items[0].id']) assert.ok(joined.includes(p), `应报 ${p}\n${joined}`);
+});
+
+test('new-trip 生成可打开的静态页，build 遇到错误不生成', async () => {
+  const dir = path.join(await mkdtemp(path.join(tmpdir(), 'trip-')), '东京');
+  execFileSync(process.execPath, [path.join(root, 'scripts', 'new-trip.mjs'), dir], { stdio: 'pipe' });
+  const outDir = path.join(dir, '.catbox', 'tabs', 'itinerary');
+  const html = await readFile(path.join(outDir, 'index.html'), 'utf8');
+  assert.match(html, /<title>Kyoto Long Weekend<\/title>/);
+  assert.match(html, /trip-data\.js/);
+  assert.ok(existsSync(path.join(outDir, 'icon.svg')));
+  const data = await readFile(path.join(outDir, 'trip-data.js'), 'utf8');
+  assert.match(data, /^window\.__TRIP_DATA__ = /);
+  // 双击用 file:// 打开不白屏：脚本和样式内联，不留外链的模块脚本或 crossorigin 样式；图标走本地文件
+  assert.doesNotMatch(html, /<script[^>]+src="\.\/assets\//);
+  assert.doesNotMatch(html, /<link[^>]+stylesheet[^>]+crossorigin/);
+  assert.match(html, /<script type="module">/);
+  assert.match(html, /<link rel="icon" href="\.\/icon\.svg"/);
+
+  const broken = JSON.parse(await readFile(path.join(dir, 'trip.json'), 'utf8'));
+  delete broken.days;
+  await writeFile(path.join(dir, 'trip.json'), JSON.stringify(broken));
+  assert.throws(() => execFileSync(process.execPath, [path.join(root, 'scripts', 'build.mjs'), dir], { stdio: 'pipe' }), /\$\.days/);
+});
+
+test('别的 Agent App 用的行程静态服务：只认本机地址，出不了发布目录（同名前缀的旁边目录也不行），坏地址不让服务崩', async () => {
+  const { spawn } = await import('node:child_process');
+  const { mkdir } = await import('node:fs/promises');
+  const http = await import('node:http');
+  const net = await import('node:net');
+  const top = await mkdtemp(path.join(tmpdir(), 'trip-serve-')), dist = path.join(top, 'dist');
+  await mkdir(dist); await mkdir(path.join(top, 'dist-old'));
+  await writeFile(path.join(dist, 'index.html'), '<p>行程</p>');
+  await writeFile(path.join(top, 'dist-old', 'secret.txt'), '旧凭证');
+  const port = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const child = spawn(process.execPath, [path.join(root, 'compat', 'open-ui.mjs'), '--serve', dist, '--port', String(port)], { stdio: 'ignore' });
+  const get = (p, host = `127.0.0.1:${port}`) => new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, path: p, headers: { Host: host } }, res => { let body = ''; res.on('data', c => body += c); res.on('end', () => resolve({ status: res.statusCode, body })); }).on('error', reject);
+  });
+  try {
+    let ok = null;
+    for (let i = 0; i < 50 && !ok; i++) { ok = await get('/api/health').catch(() => null); if (!ok) await new Promise(r => setTimeout(r, 100)); }
+    assert.equal(ok?.status, 200, '服务起来了');
+    assert.equal((await get('/')).status, 200);
+    assert.equal((await get('/', `evil.example:${port}`)).status, 403, '别的域名指过来不给');
+    assert.equal((await get('/..%2fdist-old%2fsecret.txt')).status, 403, '旁边同名前缀的目录读不到');
+    assert.equal((await get('/%E0%A4%A')).status, 400, '坏地址回 400');
+    assert.equal((await get('/')).status, 200, '坏地址之后服务还在');
+  } finally { child.kill(); }
+});

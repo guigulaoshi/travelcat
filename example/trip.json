@@ -1,0 +1,513 @@
+{
+  "id": "example-kyoto-weekend",
+  "lang": "en",
+  "title": "Kyoto Long Weekend",
+  "durationLabel": "3 days, 2 nights",
+  "dateRange": "04/03 – 04/05",
+  "travelers": "2 adults",
+  "updatedAt": "2027-03-01",
+  "budgetHeadline": "≈ ¥118,000",
+  "calendarDates": [
+    "03/28",
+    "03/29",
+    "03/30",
+    "03/31",
+    "04/01",
+    "04/02",
+    "04/03",
+    "04/04",
+    "04/05",
+    "04/06",
+    "04/07",
+    "04/08",
+    "04/09",
+    "04/10"
+  ],
+  "places": {
+    "kyoto-sta": {
+      "name": "Kyoto Station",
+      "pos": [
+        34.9858,
+        135.7588
+      ]
+    },
+    "hotel": {
+      "name": "Hotel near Shijo Karasuma",
+      "pos": [
+        35.0037,
+        135.7596
+      ]
+    },
+    "fushimi": {
+      "name": "Fushimi Inari Taisha",
+      "pos": [
+        34.9671,
+        135.7727
+      ]
+    },
+    "kiyomizu": {
+      "name": "Kiyomizu-dera",
+      "pos": [
+        34.9949,
+        135.785
+      ]
+    },
+    "gion": {
+      "name": "Gion / Hanamikoji",
+      "pos": [
+        35.0037,
+        135.7751
+      ]
+    },
+    "nishiki": {
+      "name": "Nishiki Market",
+      "pos": [
+        35.005,
+        135.7649
+      ]
+    },
+    "arashiyama": {
+      "name": "Arashiyama Bamboo Grove",
+      "pos": [
+        35.017,
+        135.6713
+      ]
+    },
+    "philosophers": {
+      "name": "Philosopher's Path",
+      "pos": [
+        35.027,
+        135.7944
+      ]
+    },
+    "kinkakuji": {
+      "name": "Kinkaku-ji",
+      "pos": [
+        35.0394,
+        135.7292
+      ]
+    }
+  },
+  "days": [
+    {
+      "date": "04/03",
+      "weekday": "Sat",
+      "shortTag": "Arrive",
+      "theme": "city",
+      "clock": "Japan time",
+      "departLabel": "10:30 arrive Kyoto Sta.",
+      "returnLabel": "Back 20:30",
+      "title": "Arrive, Fushimi Inari, dinner in Gion",
+      "tip": "Drop bags at the hotel first; Fushimi Inari is busiest 11:00–15:00, the upper loop is quieter.",
+      "segments": [
+        {
+          "start": "10:30",
+          "end": "11:00",
+          "kind": "travel",
+          "label": "Station → hotel",
+          "note": "Subway Karasuma Line, 2 stops",
+          "leg": {
+            "from": "kyoto-sta",
+            "to": "hotel",
+            "mode": "subway"
+          }
+        },
+        {
+          "start": "11:00",
+          "end": "11:30",
+          "kind": "buffer",
+          "label": "Drop bags",
+          "place": "hotel"
+        },
+        {
+          "start": "11:30",
+          "end": "12:00",
+          "kind": "travel",
+          "label": "Hotel → Fushimi Inari",
+          "leg": {
+            "from": "hotel",
+            "to": "fushimi",
+            "mode": "subway"
+          }
+        },
+        {
+          "start": "12:00",
+          "end": "15:00",
+          "kind": "act",
+          "label": "Torii gate hike",
+          "place": "fushimi",
+          "note": "Allow 2–3 h for the full loop"
+        },
+        {
+          "start": "15:00",
+          "end": "15:30",
+          "kind": "travel",
+          "label": "Fushimi → Kiyomizu",
+          "leg": {
+            "from": "fushimi",
+            "to": "kiyomizu",
+            "mode": "drive"
+          }
+        },
+        {
+          "start": "15:30",
+          "end": "17:30",
+          "kind": "act",
+          "label": "Kiyomizu-dera & Sannenzaka",
+          "place": "kiyomizu"
+        },
+        {
+          "start": "17:30",
+          "end": "17:50",
+          "kind": "travel",
+          "label": "Walk down to Gion",
+          "leg": {
+            "from": "kiyomizu",
+            "to": "gion",
+            "mode": "walk"
+          }
+        },
+        {
+          "start": "17:50",
+          "end": "20:00",
+          "kind": "act",
+          "label": "Dinner in Gion (booked)",
+          "place": "gion"
+        },
+        {
+          "start": "20:00",
+          "end": "20:30",
+          "kind": "travel",
+          "label": "Gion → hotel",
+          "leg": {
+            "from": "gion",
+            "to": "hotel",
+            "mode": "walk"
+          }
+        }
+      ]
+    },
+    {
+      "date": "04/04",
+      "weekday": "Sun",
+      "shortTag": "West",
+      "theme": "highlight",
+      "clock": "Japan time",
+      "departLabel": "07:30 leave hotel",
+      "returnLabel": "Back 19:00",
+      "title": "Arashiyama early, Kinkaku-ji, Nishiki Market",
+      "tip": "Be at the bamboo grove before 08:30 to beat the crowds.",
+      "segments": [
+        {
+          "start": "07:30",
+          "end": "08:15",
+          "kind": "travel",
+          "label": "Hotel → Arashiyama",
+          "note": "Taxi ≈ ¥3,500",
+          "leg": {
+            "from": "hotel",
+            "to": "arashiyama",
+            "mode": "drive"
+          }
+        },
+        {
+          "start": "08:15",
+          "end": "11:30",
+          "kind": "act",
+          "label": "Bamboo grove, Tenryu-ji, river walk",
+          "place": "arashiyama"
+        },
+        {
+          "start": "11:30",
+          "end": "12:15",
+          "kind": "free",
+          "label": "Lunch",
+          "place": "arashiyama"
+        },
+        {
+          "start": "12:15",
+          "end": "12:45",
+          "kind": "travel",
+          "label": "Arashiyama → Kinkaku-ji",
+          "leg": {
+            "from": "arashiyama",
+            "to": "kinkakuji",
+            "mode": "drive"
+          }
+        },
+        {
+          "start": "12:45",
+          "end": "14:00",
+          "kind": "act",
+          "label": "Golden Pavilion",
+          "place": "kinkakuji"
+        },
+        {
+          "start": "14:00",
+          "end": "14:40",
+          "kind": "travel",
+          "label": "Kinkaku-ji → Nishiki",
+          "leg": {
+            "from": "kinkakuji",
+            "to": "nishiki",
+            "mode": "drive"
+          }
+        },
+        {
+          "start": "14:40",
+          "end": "17:00",
+          "kind": "act",
+          "label": "Nishiki Market & Teramachi",
+          "place": "nishiki"
+        },
+        {
+          "start": "17:00",
+          "end": "18:30",
+          "kind": "free",
+          "label": "Free time / early dinner"
+        },
+        {
+          "start": "18:30",
+          "end": "19:00",
+          "kind": "travel",
+          "label": "Walk back",
+          "leg": {
+            "from": "nishiki",
+            "to": "hotel",
+            "mode": "walk"
+          }
+        }
+      ],
+      "options": [
+        {
+          "place": "philosophers",
+          "note": "If it rains in Arashiyama, swap in the Philosopher's Path (covered cafés nearby)."
+        }
+      ]
+    },
+    {
+      "date": "04/05",
+      "weekday": "Mon",
+      "shortTag": "Leave",
+      "theme": "flex",
+      "clock": "Japan time",
+      "departLabel": "09:00 check out",
+      "returnLabel": "13:30 train",
+      "title": "Philosopher's Path, then head home",
+      "segments": [
+        {
+          "start": "09:00",
+          "end": "09:30",
+          "kind": "travel",
+          "label": "Hotel → Philosopher's Path",
+          "leg": {
+            "from": "hotel",
+            "to": "philosophers",
+            "mode": "drive"
+          }
+        },
+        {
+          "start": "09:30",
+          "end": "11:30",
+          "kind": "act",
+          "label": "Cherry-blossom walk",
+          "place": "philosophers"
+        },
+        {
+          "start": "11:30",
+          "end": "12:30",
+          "kind": "travel",
+          "label": "Back to hotel for bags, then station",
+          "leg": {
+            "from": "philosophers",
+            "to": "kyoto-sta",
+            "mode": "drive"
+          }
+        },
+        {
+          "start": "12:30",
+          "end": "13:30",
+          "kind": "buffer",
+          "label": "Lunch boxes, platform",
+          "place": "kyoto-sta"
+        }
+      ]
+    }
+  ],
+  "bookings": [
+    {
+      "id": "shinkansen-in",
+      "category": "ticket",
+      "date": "04/03 Sat",
+      "startDate": "04/03",
+      "endDate": "04/03",
+      "time": "08:15 → 10:30",
+      "title": "Shinkansen Tokyo → Kyoto",
+      "subtitle": "Nozomi, 2 reserved seats",
+      "status": "booked",
+      "statusLabel": "Booked",
+      "price": "¥28,000",
+      "confirmation": "EX-123456",
+      "notes": "Pick up tickets at any machine with the booking card.",
+      "passes": [
+        {
+          "label": "Seat QR",
+          "kind": "qr",
+          "value": "EXAMPLE-SHINKANSEN-QR"
+        }
+      ]
+    },
+    {
+      "id": "hotel",
+      "category": "stay",
+      "date": "04/03–04/05",
+      "startDate": "04/03",
+      "endDate": "04/04",
+      "title": "Hotel near Shijo Karasuma",
+      "subtitle": "2 nights, double room",
+      "status": "booked",
+      "statusLabel": "Booked, pay at hotel",
+      "price": "¥36,000",
+      "confirmation": "HB-998877",
+      "cancelDeadline": "Free until 04/01 23:59",
+      "url": "https://example.com/hotel",
+      "notes": "Check-in from 15:00; bag drop any time."
+    },
+    {
+      "id": "gion-dinner",
+      "category": "dining",
+      "date": "04/03 Sat",
+      "startDate": "04/03",
+      "endDate": "04/03",
+      "time": "18:00",
+      "title": "Kaiseki dinner in Gion",
+      "status": "todo",
+      "statusLabel": "Reserve",
+      "alert": "urgent",
+      "price": "≈ ¥24,000",
+      "notes": "Spring weekends book out ~3 weeks ahead."
+    },
+    {
+      "id": "shinkansen-out",
+      "category": "ticket",
+      "date": "04/05 Mon",
+      "startDate": "04/05",
+      "endDate": "04/05",
+      "time": "13:30",
+      "title": "Shinkansen Kyoto → Tokyo",
+      "status": "todo",
+      "statusLabel": "To book",
+      "alert": "watch",
+      "price": "¥28,000",
+      "notes": "Buy once the morning plan is fixed."
+    }
+  ],
+  "checklist": [
+    {
+      "id": "docs",
+      "title": "Documents & money",
+      "items": [
+        {
+          "id": "passport",
+          "text": "Passports",
+          "defaultDone": true,
+          "tag": "Must"
+        },
+        {
+          "id": "ic-card",
+          "text": "Load an IC card (Suica / ICOCA)",
+          "detail": "Works on subway, buses and convenience stores"
+        },
+        {
+          "id": "cash",
+          "text": "¥30,000 cash",
+          "detail": "Many small shrines and food stalls are cash only"
+        }
+      ]
+    },
+    {
+      "id": "pack",
+      "title": "Packing",
+      "items": [
+        {
+          "id": "shoes",
+          "text": "Comfortable walking shoes",
+          "detail": "Fushimi Inari loop is ~4 km of steps"
+        },
+        {
+          "id": "umbrella",
+          "text": "Compact umbrella"
+        },
+        {
+          "id": "adapter",
+          "text": "Type A plug adapter"
+        }
+      ]
+    }
+  ],
+  "emergency": [
+    {
+      "title": "Police",
+      "number": "110",
+      "tel": "110",
+      "detail": "Emergency police in Japan."
+    },
+    {
+      "title": "Ambulance / fire",
+      "number": "119",
+      "tel": "119",
+      "detail": "Medical emergencies and fire."
+    },
+    {
+      "title": "Japan Visitor Hotline",
+      "number": "050-3816-2787",
+      "tel": "+81-50-3816-2787",
+      "detail": "24/7 multilingual help from JNTO.",
+      "url": "https://www.japan.travel/en/plan/hotline/"
+    }
+  ],
+  "budget": {
+    "headline": "≈ ¥118,000 for two",
+    "currencyNote": "Prices in JPY. Example numbers only.",
+    "links": [
+      {
+        "label": "JR fares",
+        "url": "https://global.jr-central.co.jp/en/"
+      }
+    ],
+    "categories": [
+      {
+        "label": "Shinkansen (round trip)",
+        "amount": "¥56,000",
+        "amountNum": 56000,
+        "status": "paid",
+        "statusLabel": "Paid",
+        "detail": "Outbound paid; return still to book"
+      },
+      {
+        "label": "Hotel, 2 nights",
+        "amount": "¥36,000",
+        "amountNum": 36000,
+        "status": "booked",
+        "statusLabel": "Pay at hotel",
+        "detail": "Double room"
+      },
+      {
+        "label": "Temple entry & transit",
+        "amount": "¥6,000",
+        "amountNum": 6000,
+        "status": "onsite",
+        "statusLabel": "On site",
+        "detail": "Kiyomizu, Kinkaku-ji, Tenryu-ji, taxis"
+      },
+      {
+        "label": "Food",
+        "amount": "≈ ¥20,000",
+        "amountNum": 20000,
+        "status": "estimate",
+        "statusLabel": "Estimate",
+        "detail": "Excludes the Gion dinner until booked"
+      }
+    ]
+  }
+}

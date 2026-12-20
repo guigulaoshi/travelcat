@@ -1,0 +1,30 @@
+{
+  "name": "旅游",
+  "description": "竖版优先、手机与 Web 自适应、中英双语的家庭/个人旅行工作台：一份 trip.json 生成行程（日历+路线地图）、预订（按天总表+扫码凭证）、清单与预算四个页签的静态页面。",
+  "welcome": "一趟旅行一段对话。可以：\n· 说去哪、几号出发、几个人，我排好每天的行程和路线（「行程」页面）\n· 把订好的机票、酒店、门票发给我，记进预订总表，到时候扫码就用\n· 行前清单和预算也在这个页面，随时改",
+  "en": {
+    "name": "Travel",
+    "description": "A mobile-first, bilingual trip planner for families and solo travel: one trip.json generates the itinerary (calendar + route map), bookings (daily table + scannable vouchers), a checklist and a budget.",
+    "welcome": "One trip, one chat:\n· Tell me where, when and who’s going, and I’ll plan each day and the route (Itinerary)\n· Send me your flights, hotels and tickets; they go into the bookings table, ready to scan on the day\n· The packing checklist and budget live on the same page; change them any time",
+    "tabs": {
+      "itinerary": {
+        "name": "Itinerary",
+        "description": "Itinerary calendar and route map, bookings and vouchers, packing checklist and budget"
+      }
+    }
+  },
+  "icon": "icon.svg",
+  "tabs": [
+    {
+      "id": "itinerary",
+      "name": "行程",
+      "description": "行程日历和路线地图，预订总表和凭证、行前清单、预算",
+      "file": "{data}/index.html",
+      "empty": "empty.html"
+    }
+  ],
+  "test": {
+    "command": "node --test \"test/*.test.mjs\"",
+    "cwd": "{template}"
+  }
+}
