@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateTrip } from '../scripts/validate.mjs';
+import { dayPlace, fullDates } from '../scripts/weather.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const example = JSON.parse(await readFile(path.join(root, 'example', 'trip.json'), 'utf8'));
@@ -76,4 +77,26 @@ test('别的 Agent App 用的行程静态服务：只认本机地址，出不了
     assert.equal((await get('/%E0%A4%A')).status, 400, '坏地址回 400');
     assert.equal((await get('/')).status, 200, '坏地址之后服务还在');
   } finally { child.kill(); }
+});
+
+test('天气按天定完整日期和地点：跨年加一，weatherPlace 优先，不看 home', () => {
+  const trip = {
+    startDate: '2030-12-30',
+    places: { home: { pos: [1, 1] }, a: { pos: [2, 2] }, b: { pos: [3, 3] } },
+    days: [
+      { date: '12/30', segments: [{ place: 'home' }, { leg: { to: 'a' } }] },
+      { date: '12/31', segments: [{ place: 'a' }, { place: 'b' }] },
+      { date: '01/01', weatherPlace: 'a', segments: [{ place: 'b' }, { leg: { to: 'home' } }] },
+    ],
+  };
+  assert.deepEqual(fullDates(trip), ['2030-12-30', '2030-12-31', '2031-01-01']);
+  assert.deepEqual(trip.days.map(d => dayPlace(trip, d)), ['a', 'b', 'a']);
+  delete trip.startDate;
+  assert.equal(fullDates(trip, new Date(Date.UTC(2031, 0, 20)))[0], '2031-12-30', '整段行程已过就算明年');
+  assert.equal(fullDates(trip, new Date(Date.UTC(2030, 11, 31)))[0], '2030-12-30', '正在旅途中算今年');
+  const bad = structuredClone(example);
+  bad.startDate = '12/30';
+  bad.days[0].weatherPlace = 'nowhere';
+  const joined = validateTrip(bad).errors.join('\n');
+  for (const p of ['$.startDate', '$.days[0].weatherPlace']) assert.ok(joined.includes(p), `应报 ${p}`);
 });

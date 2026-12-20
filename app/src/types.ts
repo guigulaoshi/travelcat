@@ -54,6 +54,27 @@ export interface TripDay {
   tip?: string;
   segments: Segment[];
   options?: DayOption[];
+  /** 可选：看哪个地点（places 的 key）的天气；不写就取当晚落脚处 */
+  weatherPlace?: string;
+}
+
+/** scripts/weather.mjs 写的一天天气：温度摄氏度、降水毫米、降雪厘米、降水概率百分比、WMO 天气代码 */
+export interface DayWeather {
+  date: string;
+  place: string;
+  code?: number;
+  max?: number;
+  min?: number;
+  pop?: number;
+  rain?: number;
+  snow?: number;
+  fetchedAt?: string;
+}
+
+export interface WeatherData {
+  source: string;
+  updatedAt: string;
+  days: Record<string, DayWeather>;
 }
 
 export interface PassAttachment {
@@ -135,6 +156,8 @@ export interface TripData {
   /** 行程数据用的语言（zh / en），界面没别的语言来源时跟它走 */
   lang?: 'zh' | 'en';
   title: string;
+  /** 可选：第一天的完整日期 YYYY-MM-DD（取天气预报用来定年份） */
+  startDate?: string;
   durationLabel: string;
   dateRange: string;
   travelers: string;

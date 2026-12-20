@@ -1,15 +1,16 @@
-import type { RouteTable, TripData } from './types';
+import type { RouteTable, TripData, WeatherData } from './types';
 import { t } from './i18n';
 
 declare global {
   interface Window {
     __TRIP_DATA__?: TripData;
     __TRIP_ROUTES__?: RouteTable;
+    __TRIP_WEATHER__?: WeatherData | null;
     catboxTone?: (mode: 'dark' | 'light') => void;
   }
 }
 
-export async function loadTripBundle(): Promise<{ trip: TripData; routes: RouteTable }> {
+export async function loadTripBundle(): Promise<{ trip: TripData; routes: RouteTable; weather: WeatherData | null }> {
   let trip = window.__TRIP_DATA__;
   let routes = window.__TRIP_ROUTES__;
 
@@ -28,5 +29,15 @@ export async function loadTripBundle(): Promise<{ trip: TripData; routes: RouteT
     }
   }
 
-  return { trip, routes };
+  let weather = window.__TRIP_WEATHER__;
+  if (weather === undefined) {
+    try {
+      const res = await fetch('./weather.json', { cache: 'no-store' });
+      weather = res.ok ? ((await res.json()) as WeatherData) : null;
+    } catch {
+      weather = null;
+    }
+  }
+
+  return { trip, routes, weather: weather ?? null };
 }

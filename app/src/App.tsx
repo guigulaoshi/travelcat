@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, CheckSquare, Printer, Ticket, Wallet } from 'lucide-react';
 import { loadTripBundle } from './data';
 import { t, useLang, type Key } from './i18n';
-import type { RouteTable, TripData } from './types';
+import type { RouteTable, TripData, WeatherData } from './types';
 import { ItineraryTab } from './components/ItineraryTab';
 import { BookingsTab } from './components/BookingsTab';
 import { ChecklistTab } from './components/ChecklistTab';
@@ -30,7 +30,7 @@ function readTabFromHash(): TabKey {
 }
 
 export function App() {
-  const [bundle, setBundle] = useState<{ trip: TripData; routes: RouteTable } | null>(null);
+  const [bundle, setBundle] = useState<{ trip: TripData; routes: RouteTable; weather: WeatherData | null } | null>(null);
   const [err, setErr] = useState<string>('');
   const [tab, setTab] = useState<TabKey>(readTabFromHash);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
@@ -138,7 +138,7 @@ export function App() {
     return <main className="app-shell"><div className="cb-loading" /></main>;
   }
 
-  const { trip, routes } = bundle;
+  const { trip, routes, weather } = bundle;
 
   return (
     <>
@@ -216,7 +216,7 @@ export function App() {
 
       <main className="main-area" translate="no">
         {tab === 'itinerary' && (
-          <ItineraryTab days={trip.days} places={trip.places} routes={routes} calendarDates={trip.calendarDates} bookings={trip.bookings} />
+          <ItineraryTab days={trip.days} places={trip.places} routes={routes} calendarDates={trip.calendarDates} bookings={trip.bookings} weather={weather} />
         )}
         {tab === 'bookings' && <BookingsTab days={trip.days} bookings={trip.bookings} />}
         {tab === 'checklist' && (

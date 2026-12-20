@@ -41,6 +41,7 @@ export function validateTrip(trip, { projectDir = '' } = {}) {
   if (!isObj(trip)) return { errors: ['trip.json 顶层应为对象'], warnings };
   for (const k of ['id', 'title', 'durationLabel', 'dateRange', 'travelers', 'updatedAt', 'budgetHeadline']) str(trip, k, '$');
   if (trip.lang !== undefined && !['zh', 'en'].includes(trip.lang)) err('$.lang', '只能是 zh 或 en');
+  if (trip.startDate !== undefined && !(typeof trip.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(trip.startDate))) err('$.startDate', `「${trip.startDate}」应为 YYYY-MM-DD`);
 
   const cal = arr(trip, 'calendarDates', '$');
   cal.forEach((d, i) => { if (typeof d !== 'string' || !MMDD.test(d)) err(`$.calendarDates[${i}]`, `「${d}」应为 MM/DD`); });
@@ -66,6 +67,7 @@ export function validateTrip(trip, { projectDir = '' } = {}) {
     if (!isObj(day)) { err(p, '应为对象'); return; }
     for (const k of ['weekday', 'clock', 'departLabel', 'returnLabel', 'title']) str(day, k, p);
     for (const k of ['shortTag', 'tip', 'part']) str(day, k, p, false);
+    if (day.weatherPlace !== undefined) placeRef(day.weatherPlace, `${p}.weatherPlace`);
     if (str(day, 'date', p)) {
       if (!MMDD.test(day.date)) err(`${p}.date`, `「${day.date}」应为 MM/DD`);
       else if (cal.length && !cal.includes(day.date)) warn(`${p}.date`, `${day.date} 不在 calendarDates 里，日历上点不到这一天`);

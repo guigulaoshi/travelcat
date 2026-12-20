@@ -1,7 +1,8 @@
 import { getLang, t, type Key } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Play, Pause, Compass, X, Navigation, Phone, ExternalLink, MapPin } from 'lucide-react';
-import type { BookingItem, Kind, Mode, PassAttachment, Place, RouteTable, Segment, TripDay } from '../types';
+import type { BookingItem, Kind, Mode, PassAttachment, Place, RouteTable, Segment, TripDay, WeatherData } from '../types';
+import { WeatherBar, WeatherMini } from './Weather';
 import { PassModal, PassThumb } from './QrPassModal';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet';
@@ -206,12 +207,14 @@ export function ItineraryTab({
   routes,
   calendarDates,
   bookings = [],
+  weather = null,
 }: {
   days: TripDay[];
   places: Record<string, Place>;
   routes: RouteTable;
   calendarDates: string[];
   bookings?: BookingItem[];
+  weather?: WeatherData | null;
 }) {
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
@@ -332,6 +335,8 @@ export function ItineraryTab({
   useEffect(() => {
     let cancelled = false;
     let unbindGesture: (() => void) | null = null;
+    // 换了一组地点会拆掉旧地图重建：先回到「加载中」，新地图建好再切「就绪」，标记和人物才会重画
+    setMapState('loading');
     loadLeaflet().then(L => {
       if (cancelled || !holder.current || map.current) return;
       const firstPlace = Object.values(places)[0]?.pos || [43.6, -79.4];
@@ -541,6 +546,7 @@ export function ItineraryTab({
               >
                 <span className="cal-num">{num}</span>
                 {item.shortTag && <span className="cal-tag">{item.shortTag}</span>}
+                <WeatherMini w={weather?.days[item.date]} />
               </button>
             );
           })}
@@ -552,6 +558,7 @@ export function ItineraryTab({
             <span className="day-clock">{day.clock}</span>
           </div>
           <h2 className="day-title-main">{day.title}</h2>
+          <WeatherBar w={weather?.days[day.date]} updatedAt={weather?.updatedAt} />
           <div className="day-bounds">
             <span className="day-bound start">{day.departLabel}</span>
             <span className="day-bound end">{day.returnLabel}</span>
@@ -774,7 +781,7 @@ export function ItineraryTab({
                     <strong>{seg.label}</strong>
                     <span className={`v-kind ${seg.kind}`}>{seg.leg ? modeLabel(seg.leg.mode) : kindName(seg.kind)}</span>
                   </div>
-                  {seg.note && <p>{seg.note}</p>}
+                  {seg.note && <p className="desc">{seg.note}</p>}
                 </div>
               </button>
             </li>

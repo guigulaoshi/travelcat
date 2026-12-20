@@ -59,10 +59,16 @@ await cp((await exists(projectIcon)) ? projectIcon : path.join(skillRoot, 'icon.
 
 // 写入数据文件（同时生成 trip-data.js 兼容离线 file:// 打开）
 await writeFile(path.join(outDir, 'trip.json'), `${JSON.stringify(trip, null, 2)}\n`);
+// 天气预报（scripts/weather.mjs 生成的 weather.json，可选）：读不到就不显示天气
+const weatherFile = path.join(projectDir, 'weather.json');
+let weather = null;
+if (await exists(weatherFile)) {
+  try { weather = JSON.parse(await readFile(weatherFile, 'utf8')); } catch { console.warn('提醒 weather.json 不是合法 JSON，这次不显示天气'); }
+}
 await writeFile(path.join(outDir, 'routes.json'), routesRaw);
 await writeFile(
   path.join(outDir, 'trip-data.js'),
-  `window.__TRIP_DATA__ = ${JSON.stringify(trip)};\nwindow.__TRIP_ROUTES__ = ${JSON.stringify(routes)};\n`
+  `window.__TRIP_DATA__ = ${JSON.stringify(trip)};\nwindow.__TRIP_ROUTES__ = ${JSON.stringify(routes)};\nwindow.__TRIP_WEATHER__ = ${JSON.stringify(weather)};\n`
 );
 
 // 替换 HTML 标题并注入 trip-data.js

@@ -331,6 +331,33 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 }
 .cal-btn.active .cal-num { font-weight: 850; }
 .cal-btn.active .cal-tag { color: var(--accent); font-weight: 800; }
+.cal-wx {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 0.62rem;
+  font-weight: 650;
+  line-height: 1.1;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-weather {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: -2px 0 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.day-weather > span { white-space: nowrap; }
+.wx-main { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-weight: 700; }
+.wx-temp { color: var(--ink); font-weight: 700; }
+.wx-pop, .wx-amt { color: var(--blue); font-weight: 600; }
+.wx-src { font-size: 0.72rem; opacity: 0.8; }
 
 .day-title-bar {
   margin-top: 14px;

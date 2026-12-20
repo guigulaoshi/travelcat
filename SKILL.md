@@ -31,10 +31,11 @@ description: >
 1. **新建**：`node <模板目录>/scripts/new-trip.mjs <旅行目录>` —— 放一份示例 `trip.json`（已有不覆盖）并生成页面。示例是虚构的京都三日游，照着它的结构改成用户的行程，`id` 换成新的（清单勾选状态按 `id` 存在浏览器里）。
 2. **改数据**：编辑 `<旅行目录>/trip.json`。字段说明见下文，完整类型见 `<模板目录>/app/src/types.ts`。
 3. **路线（可选）**：`node <模板目录>/scripts/routes.mjs <旅行目录>` —— 给开车/步行/接驳路段查真实道路折线写进 `routes.json`；不查也行，地图画直线。会把起终点坐标发给 OpenStreetMap 公共路由服务（routing.openstreetmap.de）。
-4. **生成**：`node <模板目录>/scripts/build.mjs <旅行目录>` —— 先校验 `trip.json`，有错误会逐条列出 JSON 路径和原因、不生成页面；没错不到 1 秒生成 `.catbox/tabs/itinerary/`。只想校验：`node <模板目录>/scripts/validate.mjs <旅行目录>`。
-5. **给用户看新版本**：照「第一步」末尾刷新，并告诉用户文件在哪。
+4. **天气（可选）**：`node <模板目录>/scripts/weather.mjs <旅行目录>` —— 取未来 16 天内每一天的天气预报（Open-Meteo，免费、不要钥匙），写进 `weather.json`；生成后每天标题下显示天气、最低~最高温（摄氏度）、降水概率和降水量/降雪，日历格里显示小图标和最高温。会把当天地点的坐标发给 Open-Meteo。取不到的天保留上次的结果；出发前每天重跑一次再生成。
+5. **生成**：`node <模板目录>/scripts/build.mjs <旅行目录>` —— 先校验 `trip.json`，有错误会逐条列出 JSON 路径和原因、不生成页面；没错不到 1 秒生成 `.catbox/tabs/itinerary/`。只想校验：`node <模板目录>/scripts/validate.mjs <旅行目录>`。
+6. **给用户看新版本**：照「第一步」末尾刷新，并告诉用户文件在哪。
 
-每次改完 `trip.json` 都要重新跑第 4 步，并把校验给出的「提醒」看一遍。
+每次改完 `trip.json` 都要重新跑第 5 步，并把校验给出的「提醒」看一遍（天气重跑第 4 步后再跑第 5 步）。
 
 ## 在不同环境里用
 
@@ -46,10 +47,10 @@ description: >
 
 日期一律 `MM/DD`，时刻一律 `HH:MM`（跨午夜写 `24:30`、`25:10`）。可读文字（标题、标签、备注）用用户的语言写；`lang` 写 `zh` 或 `en`，界面在没有别的语言设置时跟它走。
 
-- **顶部摘要**：`id`、`lang`、`title`、`durationLabel`（如 `9 天 8 晚`）、`dateRange`、`travelers`、`updatedAt`、`budgetHeadline`。
+- **顶部摘要**：`id`、`lang`、`title`、`startDate?`（第一天的 `YYYY-MM-DD`，取天气时定年份；不写就按离今天最近的那一年算）、`durationLabel`（如 `9 天 8 晚`）、`dateRange`、`travelers`、`updatedAt`、`budgetHeadline`。
 - **日历**：`calendarDates` 从行程第一天所在周的周日排到最后一天所在周的周六（7 的倍数），不属于行程的日期显示为灰色。
 - **地点**：`places` 是「编号 → `{ name, pos: [纬度, 经度], address?, note?, phone? }`」字典，坐标要查准（地图和路线都靠它）；行程里一律用编号引用。点地图上的地点弹出地点卡（地址、电话、导航、当天在这里的安排与相关预订）；地图支持双指/触控板捏合缩放，普通滚动仍滚页面。
-- **每天**：`days[]` 每项含 `date`、`weekday`、`shortTag`（日历上的两三个字）、`theme`（`flight` / `highlight` / `city` / `flex`）、`clock`（如「东京时间」）、`departLabel`、`returnLabel`、`title`、`tip`、`segments`、可选 `options`（备选地点 `{ place, note }`）与 `tzShift`（当天中途换时区 `{ fromMinute, offsetHours, label }`）。
+- **每天**：`days[]` 每项含 `date`、`weekday`、`shortTag`（日历上的两三个字）、`theme`（`flight` / `highlight` / `city` / `flex`）、`clock`（如「东京时间」）、`departLabel`、`returnLabel`、`title`、`tip`、`segments`、可选 `options`（备选地点 `{ place, note }`）、`tzShift`（当天中途换时区 `{ fromMinute, offsetHours, label }`）与 `weatherPlace`（看哪个地点的天气，默认取当天最后一个不是 `home` 的地点）。
 - **时段**：`segments[]` 按时间顺序首尾相接，每段 `{ start, end, kind, label, note?, place?, leg? }`。`kind`：`act` 活动 / `travel` 路上 / `buffer` 缓冲 / `free` 自由。路上的段写 `leg: { from, to, mode, route? }`，`mode`：`drive` / `walk` / `subway` / `shuttle` / `flight`；`route` 省略时按「起点-终点」去 `routes.json` 找。
 - **预订**：`bookings[]` 自动排成按天的总表（跨多天的住宿、租车纵向合并）。每项 `{ id, category, date, startDate, endDate, time?, title, subtitle?, status, statusLabel, alert?, price?, confirmation?, cancelDeadline?, url?, notes, places?, passes? }`；`places` 是关联地点编号数组，点地图上该地点时地点卡里列出这项预订并直接显示二维码；`category`：`flight` / `stay` / `car` / `dining` / `ticket`；`status`：`booked` / `todo` / `optional` / `free`；`alert`：`watch` / `urgent`。
 - **凭证**：`passes[]` 每项 `{ label, kind, value | src, meta? }`：`kind: "qr"` + `value` 自动生成可扫二维码，`value` 必须是从原始二维码解码出的内容（先解码核对再写），没有真实凭证就不放，不拿确认号伪造；一单多人多码就放多条（如「成人 1 / 成人 2 / 儿童」），浮层里可左右切换；`kind: "qr" | "barcode" | "image"` + `src: "./passes/文件.png"` 显示本地图片；`kind: "pdf"` + `src` 提供原件。点「凭证」弹出强制白底高对比浮层，深色模式下也能直接给闸机扫。
