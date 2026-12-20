@@ -1,14 +1,19 @@
 // 旅行模板：示例能过校验并生成页面，常见写错能被校验拦下
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, writeFile, cp } from 'node:fs/promises';
+import { mkdtemp as mkdtempRaw, readFile, writeFile, cp, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateTrip } from '../scripts/validate.mjs';
 import { dayPlace, fullDates } from '../scripts/weather.mjs';
+
+// 用例建的临时目录跑完都删掉
+const made = [];
+const mkdtemp = async prefix => { const d = await mkdtempRaw(prefix); made.push(d); return d; };
+after(() => Promise.all(made.map(d => rm(d, { recursive: true, force: true }))));
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const example = JSON.parse(await readFile(path.join(root, 'example', 'trip.json'), 'utf8'));
