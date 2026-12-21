@@ -52,6 +52,13 @@ test('new-trip 生成可打开的静态页，build 遇到错误不生成', async
   assert.match(html, /<script type="module">/);
   assert.match(html, /<link rel="icon" href="\.\/icon\.svg"/);
 
+  // 标题里带 $& $' 这类字样原样进 <title>，不被当成替换模式
+  const odd = JSON.parse(await readFile(path.join(dir, 'trip.json'), 'utf8'));
+  odd.title = "Save $& and $' <fun>";
+  await writeFile(path.join(dir, 'trip.json'), JSON.stringify(odd));
+  execFileSync(process.execPath, [path.join(root, 'scripts', 'build.mjs'), dir], { stdio: 'pipe' });
+  assert.match(await readFile(path.join(outDir, 'index.html'), 'utf8'), /<title>Save \$&amp; and \$' &lt;fun&gt;<\/title>/);
+
   const broken = JSON.parse(await readFile(path.join(dir, 'trip.json'), 'utf8'));
   delete broken.days;
   await writeFile(path.join(dir, 'trip.json'), JSON.stringify(broken));

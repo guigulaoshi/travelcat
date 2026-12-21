@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateRoutes, validateTrip } from './validate.mjs';
+import { command } from './portable.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const skillRoot = path.resolve(here, '..');
@@ -17,12 +18,13 @@ async function exists(p) {
   return stat(p).then(() => true, () => false);
 }
 
-// 若技能自带的静态壳还没构建过，先构建一次
+// 若技能自带的静态壳还没构建过，先构建一次（npm 经兼容层起：Windows 上它是 npm.cmd）
+const npm = args => execFileSync(...command('npm', args), { cwd: appDir, stdio: 'inherit' });
 if (!(await exists(path.join(appDist, 'index.html')))) {
   if (!(await exists(path.join(appDir, 'node_modules')))) {
-    execFileSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: appDir, stdio: 'inherit' });
+    npm(['install', '--no-audit', '--no-fund']);
   }
-  execFileSync('npm', ['run', 'build'], { cwd: appDir, stdio: 'inherit' });
+  npm(['run', 'build']);
 }
 
 const tripFile = path.join(projectDir, 'trip.json');
@@ -75,7 +77,8 @@ await writeFile(
 const htmlPath = path.join(outDir, 'index.html');
 let html = await readFile(htmlPath, 'utf8');
 const safeTitle = String(trip.title || '旅行行程').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-html = html.replace(/<title>[^<]*<\/title>/, `<title>${safeTitle}</title>`);
+// 换成函数：标题里有 $& $' 这类写法时不被当成替换模式
+html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${safeTitle}</title>`);
 html = html.replace('<!-- TRIP_DATA_INJECT -->', '<script src="./trip-data.js"></script>');
 // 双击用 file:// 打开时，浏览器会拦下外链的模块脚本和带 crossorigin 的样式（页面白屏）：把它们内联进 index.html
 const inlineAsset = async rel => readFile(path.join(outDir, rel.replace(/^\.\//, '')), 'utf8');
