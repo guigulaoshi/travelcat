@@ -43,7 +43,8 @@ export function WeatherBar({ w, updatedAt }: { w?: DayWeather; updatedAt?: strin
     w.rain ? t('wx.rainMm', { n: w.rain }) : '',
     w.snow ? t('wx.snowCm', { n: w.snow }) : '',
   ].filter(Boolean).join(' · ');
-  const stamp = updatedAt ? updatedAt.slice(5, 10).replace('-', '/') : '';
+  const fetchedAt = typeof w.fetchedAt === 'string' ? w.fetchedAt : updatedAt;
+  const stamp = typeof fetchedAt === 'string' ? fetchedAt.slice(5, 10).replace('-', '/') : '';
   return (
     <div className={`day-weather wx-${weatherKind(w.code)}`}>
       <span className="wx-main"><WeatherIcon w={w} size={16} />{t(`wx.${weatherKind(w.code)}` as Key)}</span>

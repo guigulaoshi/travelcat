@@ -39,5 +39,6 @@ export async function loadTripBundle(): Promise<{ trip: TripData; routes: RouteT
     }
   }
 
-  return { trip, routes, weather: weather ?? null };
+  const days = weather?.days;
+  return { trip, routes, weather: days && typeof days === 'object' && !Array.isArray(days) ? weather ?? null : null };
 }

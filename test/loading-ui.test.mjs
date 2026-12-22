@@ -30,6 +30,7 @@ test('行程页：读行程和地图时转圈，读失败给一句话不露原�
   try {
     // 不走内联的 trip-data.js，改去读 trip.json，并把它拖住
     await page.route('**/trip-data.js', route => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    await page.route('**/weather.json', route => route.fulfill({ json: {} }));
     let release, releaseMap;
     const held = new Promise(r => { release = r; });
     const heldMap = new Promise(r => { releaseMap = r; });
@@ -46,6 +47,13 @@ test('行程页：读行程和地图时转圈，读失败给一句话不露原�
     releaseMap();
     await page.waitForSelector('.map-stage .map-fallback');
     assert.equal(await page.locator('.map-stage .cb-loading').count(), 0);
+
+    await page.unroute('**/weather.json');
+    const trip = JSON.parse(await readFile(path.join(outDir, 'trip.json'), 'utf8'));
+    const days = Object.fromEntries(trip.days.map(day => [day.date, { code: 0, min: 10, max: 15 }]));
+    await page.route('**/weather.json', route => route.fulfill({ json: { days, updatedAt: 123 } }));
+    await page.reload();
+    await page.waitForSelector('.day-weather');
 
     // 读失败：一句话，不带状态码和原始错误
     await page.unroute('**/trip.json');
