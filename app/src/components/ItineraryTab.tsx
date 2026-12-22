@@ -187,14 +187,27 @@ function loadLeaflet(): Promise<any> {
   if (w.L) return Promise.resolve(w.L);
   if (!w.__leafletLoading) {
     w.__leafletLoading = new Promise((resolve, reject) => {
-      const css = document.createElement('link');
-      css.rel = 'stylesheet';
-      css.href = `${LEAFLET}.css`;
-      document.head.appendChild(css);
+      if (!document.querySelector(`link[href="${LEAFLET}.css"]`)) {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = `${LEAFLET}.css`;
+        document.head.appendChild(css);
+      }
       const script = document.createElement('script');
       script.src = `${LEAFLET}.js`;
-      script.onload = () => resolve(w.L);
-      script.onerror = reject;
+      script.onload = () => {
+        if (w.L) resolve(w.L);
+        else {
+          delete w.__leafletLoading;
+          script.remove();
+          reject(new Error('Leaflet failed to initialize'));
+        }
+      };
+      script.onerror = err => {
+        delete w.__leafletLoading;
+        script.remove();
+        reject(err);
+      };
       document.head.appendChild(script);
     });
   }

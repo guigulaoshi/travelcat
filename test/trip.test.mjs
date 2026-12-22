@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateTrip } from '../scripts/validate.mjs';
-import { dayPlace, fullDates } from '../scripts/weather.mjs';
+import { dayPlace, fullDates, localDay } from '../scripts/weather.mjs';
 
 // 用例建的临时目录跑完都删掉
 const made = [];
@@ -89,6 +89,13 @@ test('别的 Agent App 用的行程静态服务：只认本机地址，出不了
     assert.equal((await get('/%E0%A4%A')).status, 400, '坏地址回 400');
     assert.equal((await get('/')).status, 200, '坏地址之后服务还在');
   } finally { child.kill(); }
+});
+
+test('天气的「今天」按本机时区算，西边的傍晚不跳到明天', t => {
+  const had = process.env.TZ;
+  t.after(() => { if (had === undefined) delete process.env.TZ; else process.env.TZ = had; });
+  process.env.TZ = 'America/Los_Angeles';
+  assert.equal(localDay(new Date('2026-03-02T03:00:00Z')), '2026-03-01');
 });
 
 test('天气按天定完整日期和地点：跨年加一，weatherPlace 优先，不看 home', () => {

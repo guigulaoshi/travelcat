@@ -6,15 +6,19 @@ import type { BookingItem, PassAttachment } from '../types';
 
 export function QrSvg({ value, size = 220 }: { value: string; size?: number }) {
   const [svg, setSvg] = useState<string>('');
+  const [failed, setFailed] = useState<boolean>(false);
 
   useEffect(() => {
     let active = true;
+    setFailed(false);
+    setSvg('');
     QRCode.toString(value, { type: 'svg', margin: 2, width: size, color: { dark: '#111827', light: '#ffffff' } })
-      .then(str => { if (active) setSvg(str); })
-      .catch(() => { if (active) setSvg(''); });
+      .then(str => { if (active) { setFailed(false); setSvg(str); } })
+      .catch(() => { if (active) { setSvg(''); setFailed(true); } });
     return () => { active = false; };
   }, [value, size]);
 
+  if (failed) return <div className="qr-loading">{t('qr.failed')}</div>;
   if (!svg) return <div className="qr-loading">{t('qr.loading')}</div>;
   return <div className="qr-svg" dangerouslySetInnerHTML={{ __html: svg }} />;
 }

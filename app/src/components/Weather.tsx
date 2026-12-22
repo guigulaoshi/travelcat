@@ -44,7 +44,8 @@ export function WeatherBar({ w, updatedAt }: { w?: DayWeather; updatedAt?: strin
     w.snow ? t('wx.snowCm', { n: w.snow }) : '',
   ].filter(Boolean).join(' · ');
   const fetchedAt = typeof w.fetchedAt === 'string' ? w.fetchedAt : updatedAt;
-  const stamp = typeof fetchedAt === 'string' ? fetchedAt.slice(5, 10).replace('-', '/') : '';
+  const at = typeof fetchedAt === 'string' ? new Date(fetchedAt) : null;
+  const stamp = at && !Number.isNaN(at.getTime()) ? [at.getMonth() + 1, at.getDate()].map(n => String(n).padStart(2, '0')).join('/') : '';
   return (
     <div className={`day-weather wx-${weatherKind(w.code)}`}>
       <span className="wx-main"><WeatherIcon w={w} size={16} />{t(`wx.${weatherKind(w.code)}` as Key)}</span>
