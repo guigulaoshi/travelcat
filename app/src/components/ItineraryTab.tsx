@@ -10,6 +10,18 @@ const weekdays = () => [0, 1, 2, 3, 4, 5, 6].map(i => t(`wd.${i}` as Key));
 export const modeLabel = (m: Mode) => t(`mode.${m}` as Key);
 export const kindName = (k: Kind) => t(`kind.${k}` as Key);
 const kindOrder: Kind[] = ['act', 'travel', 'buffer', 'free'];
+const mapsTravelModes: Partial<Record<Mode, string>> = { drive: 'driving', walk: 'walking', subway: 'transit' };
+
+function mapsDirections(place: Place, mode?: Mode) {
+  const params = new URLSearchParams({
+    api: '1',
+    destination: place.address?.trim() || place.pos.join(','),
+    dir_action: 'navigate',
+  });
+  const travelMode = mode && mapsTravelModes[mode];
+  if (travelMode) params.set('travelmode', travelMode);
+  return `https://www.google.com/maps/dir/?${params}`;
+}
 
 const toMinutes = (clock: string) => { const [h, m] = clock.split(':').map(Number); return h * 60 + m; };
 const formatClock = (total: number) => {
@@ -669,7 +681,7 @@ export function ItineraryTab({
           <div className="place-links">
             <a
               className="place-link"
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.address || `${place.pos[0]},${place.pos[1]}`)}`}
+              href={mapsDirections(place)}
               target="_blank"
               rel="noreferrer"
             >
@@ -779,26 +791,40 @@ export function ItineraryTab({
           <h3>{t('day.schedule')}</h3>
         </div>
         <ol className="v-timeline">
-          {day.segments.map((seg, order) => (
-            <li key={order} className={picked === order ? 'on' : undefined}>
-              <button type="button" className="v-row" onClick={() => pick(order)}>
-                <div className="v-time">
-                  <b>{seg.start}</b>
-                  <small>{formatMinutes(segLength(seg))}</small>
-                </div>
-                <div className="v-rail" aria-hidden="true">
-                  <span className={`v-dot ${seg.kind}`} />
-                </div>
-                <div className="v-body">
-                  <div className="v-title-row">
-                    <strong>{seg.label}</strong>
-                    <span className={`v-kind ${seg.kind}`}>{seg.leg ? modeLabel(seg.leg.mode) : kindName(seg.kind)}</span>
+          {day.segments.map((seg, order) => {
+            const destination = seg.leg && seg.leg.mode !== 'flight' ? places[seg.leg.to] : undefined;
+            return (
+              <li key={order} className={picked === order ? 'on' : undefined}>
+                <button type="button" className="v-row" onClick={() => pick(order)}>
+                  <div className="v-time">
+                    <b>{seg.start}</b>
+                    <small>{formatMinutes(segLength(seg))}</small>
                   </div>
-                  {seg.note && <p className="desc">{seg.note}</p>}
-                </div>
-              </button>
-            </li>
-          ))}
+                  <div className="v-rail" aria-hidden="true">
+                    <span className={`v-dot ${seg.kind}`} />
+                  </div>
+                  <div className="v-body">
+                    <div className="v-title-row">
+                      <strong translate="no">{seg.label}</strong>
+                      <span className={`v-kind ${seg.kind}`}>{seg.leg ? modeLabel(seg.leg.mode) : kindName(seg.kind)}</span>
+                    </div>
+                    {seg.note && <p className="desc" translate="no">{seg.note}</p>}
+                  </div>
+                </button>
+                {destination && (
+                  <a
+                    className="place-link v-nav"
+                    href={mapsDirections(destination, seg.leg?.mode)}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={t('day.navigateTo', { name: destination.name })}
+                  >
+                    <Navigation size={13} aria-hidden="true" /> {t('day.googleMaps')}
+                  </a>
+                )}
+              </li>
+            );
+          })}
         </ol>
         {day.tip && <p className="map-tip">{day.tip}</p>}
       </section>

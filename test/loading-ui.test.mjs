@@ -48,6 +48,25 @@ test('行程页：读行程和地图时转圈，读失败给一句话不露原�
     await page.waitForSelector('.map-stage .map-fallback');
     assert.equal(await page.locator('.map-stage .cb-loading').count(), 0);
 
+    // 时间轴在地图底图加载失败时也能按交通方式打开导航。
+    const links = page.locator('.v-timeline a.v-nav');
+    assert.equal(await links.count(), 5);
+    for (const [index, mode, destination] of [
+      [0, 'transit', '35.0037,135.7596'],
+      [2, 'driving', '34.9949,135.785'],
+      [3, 'walking', '35.0037,135.7751'],
+    ]) {
+      const link = links.nth(index);
+      const url = new URL(await link.getAttribute('href'));
+      assert.equal(url.origin + url.pathname, 'https://www.google.com/maps/dir/');
+      assert.equal(url.searchParams.get('api'), '1');
+      assert.equal(url.searchParams.get('dir_action'), 'navigate');
+      assert.equal(url.searchParams.get('travelmode'), mode);
+      assert.equal(url.searchParams.get('destination'), destination);
+      assert.equal(url.searchParams.has('origin'), false);
+      assert.equal(await link.evaluate(el => el.closest('button')), null);
+    }
+
     await page.unroute('**/weather.json');
     const trip = JSON.parse(await readFile(path.join(outDir, 'trip.json'), 'utf8'));
     const days = Object.fromEntries(trip.days.map(day => [day.date, { code: 0, min: 10, max: 15 }]));

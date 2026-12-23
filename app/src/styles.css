@@ -756,6 +756,10 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
   text-align: left;
   cursor: pointer;
 }
+.v-nav {
+  margin: 0 4px 6px 94px;
+  min-height: 32px;
+}
 .v-row:hover { background: var(--tint); }
 .v-timeline li.on .v-row { background: color-mix(in srgb, var(--pink) 11%, transparent); }
 .v-time {
