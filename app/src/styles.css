@@ -17,6 +17,7 @@
   --honey-ink: #945906;
   --green: #147a52;
   --green-soft: #e6f6ee;
+  --check-ink: #ffffff;
   --blue: #1e62a8;
   --red: #c4303f;
   --red-soft: #fdecee;
@@ -43,6 +44,7 @@
     --honey-ink: #f5be58;
     --green: #5bd69e;
     --green-soft: rgba(91, 214, 158, 0.13);
+    --check-ink: #061b12;
     --blue: #70b7ff;
     --red: #f87886;
     --red-soft: rgba(248, 120, 134, 0.14);
@@ -68,6 +70,7 @@ html[data-mode="dark"] {
   --honey-ink: #f5be58;
   --green: #5bd69e;
   --green-soft: rgba(91, 214, 158, 0.13);
+  --check-ink: #061b12;
   --blue: #70b7ff;
   --red: #f87886;
   --red-soft: rgba(248, 120, 134, 0.14);
@@ -76,14 +79,25 @@ html[data-mode="dark"] {
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
+/* 全屏铺进屏幕挖孔区时让开（--safe-* 由脚本照外壳发来的写，不全屏时是 0） */
 body {
   margin: 0;
+  padding: var(--safe-top, 0px) var(--safe-right, 0px) var(--safe-bottom, 0px) var(--safe-left, 0px);
   background: var(--bg);
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+/* 页签吸顶停在挖孔区下面：挖孔区那一条盖上底色，滚上去的内容不从页签上面露出来 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 31;
+  height: var(--safe-top, 0px);
+  background: var(--bg);
 }
 ::selection { background: rgba(86, 204, 224, 0.28); }
 button, a { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
@@ -100,6 +114,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   padding: 2px 0 12px;
 }
 .header-row {
+  /* 全屏时给外壳右上角的退出钮让出位置 */
+  padding-right: var(--safe-exit, 0px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -126,16 +142,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   text-overflow: ellipsis;
 }
 .brand-sub {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
+  overflow: hidden;
   margin-top: 2px;
   color: var(--muted);
   font-size: 0.8rem;
   font-weight: 500;
 }
-.brand-sub i { font-style: normal; opacity: 0.5; }
+/* 「·」跟着后一段走：折行时落在行首、被裁掉，不在行尾孤零零剩一个 */
+.brand-sub > div { display: flex; flex-wrap: wrap; gap: 4px 0; margin-left: -15px; }
+.brand-sub span { position: relative; padding-left: 15px; }
+.brand-sub span::before { content: "·"; position: absolute; left: 0; width: 15px; text-align: center; opacity: 0.5; }
 
 .icon-btn {
   display: inline-grid;
@@ -200,7 +216,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 /* ── 吸顶下划线 Tab 导航（无圆角框、无胶囊底，清爽底边指示线） ── */
 .tab-nav {
   position: sticky;
-  top: 0;
+  top: var(--safe-top, 0px);
   z-index: 30;
   display: flex;
   align-items: center;
@@ -540,6 +556,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 /* 地图视口（页面上唯一保留清晰边界的视觉媒体容器） */
 .map-stage {
   position: relative;
+  isolation: isolate;   /* 里面的提示、转圈只在地图里比高低，滚上去不盖住吸顶的页签栏 */
   overflow: hidden;
   margin: 14px 0 4px;
   border: 1px solid var(--line);
@@ -564,6 +581,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .map-pin.on { background: var(--pink); transform: scale(1.14); }
 .map-pin.opt { border: 1.5px dashed var(--honey); background: var(--bg); color: var(--honey-ink); font-size: 0.68rem; }
 .map-stage .leaflet-tooltip.map-label {
+  max-width: var(--label-max, 190px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 2px 6px;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -601,8 +621,8 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
 /* 地图角标提示 */
 .map-hint {
   position: absolute;
-  left: 8px;
-  bottom: 8px;
+  right: 8px;
+  top: 8px;
   z-index: 500;
   padding: 2px 7px;
   border-radius: 4px;
@@ -624,7 +644,7 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
   border-left: 3px solid var(--pink);
   border-radius: 10px;
   background: var(--card);
-  scroll-margin: 64px 0 12px;
+  scroll-margin: calc(64px + var(--safe-top, 0px)) 0 calc(12px + var(--safe-bottom, 0px));
 }
 .place-head { display: flex; align-items: flex-start; gap: 8px; }
 .place-ico { flex: 0 0 auto; margin-top: 2px; color: var(--pink); }
@@ -653,20 +673,16 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
 .place-block { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
 .place-block-title { margin-bottom: 4px; color: var(--muted); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; }
 .place-segs { margin: 0; padding: 0; list-style: none; }
-.place-segs button {
+.place-segs li {
   display: flex;
   gap: 10px;
-  width: 100%;
   padding: 5px 2px;
-  border: 0;
-  background: transparent;
   color: var(--ink);
   font-size: 0.8rem;
-  text-align: left;
   cursor: pointer;
 }
-.place-segs button:hover { background: var(--tint); }
-.place-segs b { flex: 0 0 auto; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.place-segs li:hover { background: var(--tint); }
+.place-segs button { flex: 0 0 auto; align-self: flex-start; padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
 .place-segs small { display: block; color: var(--muted); font-size: 0.72rem; line-height: 1.4; }
 .place-booking { padding: 8px 0; }
 .place-booking + .place-booking { border-top: 1px dotted var(--line); }
@@ -711,22 +727,19 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
   list-style: none;
   border-top: 1px solid var(--line);
 }
-.day-options li { border-bottom: 1px solid var(--line); }
-.day-options button {
+.day-options li {
+  border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
   padding: 9px 4px;
-  border: 0;
-  background: transparent;
   color: var(--ink2);
   font-size: 0.8rem;
   text-align: left;
   cursor: pointer;
 }
-.day-options button:hover { background: var(--tint); }
-.day-options .map-pin { flex: 0 0 auto; box-shadow: none; }
+.day-options li:hover { background: var(--tint); }
+.day-options .map-pin { flex: 0 0 auto; padding: 0; box-shadow: none; font-family: inherit; cursor: pointer; }
 .day-options b { margin-right: 6px; color: var(--ink); font-size: 0.85rem; }
 
 /* 竖版时间轴（无外框，纯净细线列表） */
@@ -763,6 +776,12 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
 .v-row:hover { background: var(--tint); }
 .v-timeline li.on .v-row { background: color-mix(in srgb, var(--pink) 11%, transparent); }
 .v-time {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -851,7 +870,8 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
   white-space: nowrap;
 }
 .booking-matrix col.col-date { width: 76px; }
-.booking-matrix col.col-daily { width: 46%; }
+.booking-matrix col.col-daily { width: auto; }
+.booking-matrix.has-lanes col.col-daily { width: 46%; }
 .booking-matrix col.col-lane { width: auto; }
 
 .booking-matrix tbody th,
@@ -907,6 +927,9 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
 .cell-booked.is-span {
   background: color-mix(in srgb, var(--tint) 58%, transparent);
 }
+
+.outside-bookings { margin-top: 18px; font-size: 0.8rem; line-height: 1.4; }
+.outside-bookings h3 { margin: 0 0 10px; font-size: 0.94rem; font-weight: 800; }
 
 .cell-stack {
   display: flex;
@@ -1055,13 +1078,13 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
   z-index: 100;
   display: grid;
   place-items: center;
-  padding: 16px;
+  padding: calc(16px + var(--safe-top, 0px)) calc(16px + var(--safe-right, 0px)) calc(16px + var(--safe-bottom, 0px)) calc(16px + var(--safe-left, 0px));
   background: rgba(5, 10, 16, 0.74);
   backdrop-filter: blur(6px);
 }
 .pass-sheet {
   width: min(390px, 100%);
-  max-height: 90vh;
+  max-height: calc(90vh - var(--safe-top, 0px) - var(--safe-bottom, 0px));
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -1338,6 +1361,9 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
 }
 .check-row:hover { background: var(--tint); }
 .check-box {
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
   display: inline-grid;
   place-items: center;
   width: 18px;
@@ -1352,7 +1378,7 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
 .check-box.on {
   border-color: var(--green);
   background: var(--green);
-  color: #061b12;
+  color: var(--check-ink);
 }
 .check-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .check-text { font-size: 0.86rem; font-weight: 600; line-height: 1.38; }
@@ -1449,6 +1475,13 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
 .footnote { margin: 12px 0 0; color: var(--muted); font-size: 0.78rem; line-height: 1.55; }
 .inline-link { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; color: var(--accent); font-weight: 700; text-decoration: none; }
 .inline-link:hover { text-decoration: underline; }
+/* 文字里的电话、邮箱、地址：颜色随所在的文字，下划线看得出能点；号码不拆行 */
+.act-link { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 2px; }
+.act-link[href^="tel:"] { white-space: nowrap; }
+.act-link:hover { color: var(--accent); }
+.act-link:active { opacity: 0.55; }
+.place-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; margin-top: 3px; }
+.place-line svg { align-self: center; }
 
 .app-footer {
   display: flex;
@@ -1475,18 +1508,22 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
 
 /* 打印钮的小菜单：这一页 / 全部 */
 .print-wrap { position: relative; flex: none; }
-.print-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; min-width: 168px; padding: 4px; border: 1px solid var(--line, #ddd); border-radius: 10px; background: var(--card, #fff); box-shadow: 0 8px 24px rgb(0 0 0 / .16); }
+.print-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; display: flex; flex-direction: column; min-width: 168px; padding: 4px; border: 1px solid var(--line, #ddd); border-radius: 10px; background: var(--card, #fff); box-shadow: 0 8px 24px rgb(0 0 0 / .16); }
 .print-menu button { padding: 9px 12px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; font-size: 0.9rem; text-align: left; white-space: nowrap; cursor: pointer; }
-.print-menu button:hover { background: var(--soft, rgb(0 0 0 / .05)); }
+.print-menu button:hover { background: var(--tint); }
 
 /* 「打印全部」那一份：平时不显示 */
 .print-all { display: none; }
 
 @media print {
-  body { background: #fff; color: #111; font-size: 11px; }
+  body { padding: 0; background: #fff; color: #111; font-size: 11px; }
+  body::before { display: none; }
   .tab-nav, .print-btn, .print-menu, .slider-section, .map-stage, .check-actions { display: none !important; }
   .app-shell { width: 100%; padding: 0; }
-  .section-block, .booking-card { break-inside: avoid; }
+  /* 一行、一格不拆开；整段不能不许拆：放不下时会整段挪到下一页，前一页空一大片 */
+  .cal-section, .v-timeline li, .check-list li, .check-summary, .emergency-item, .budget-total-section, .budget-list li, .booking-matrix tr, .m-item, .place-segs li, .place-booking { break-inside: avoid; }
+  .timeline-head, .check-group-head, .emergency-head, .section-heading { break-after: avoid; }
+  .act-link { color: inherit; text-decoration: none; }
   html.print-everything .app-shell { display: none !important; }
   html.print-everything .print-all { display: block; color: #111; font-size: 10.5pt; line-height: 1.45; }
   .print-all h1 { margin: 0 0 4px; font-size: 20pt; }
@@ -1495,7 +1532,7 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
   .print-all p { margin: 3px 0; }
   .pa-cover { margin-bottom: 8px; }
   .pa-cover small, .pa-muted { color: #555; }
-  .pa-day, .pa-booking, .pa-check { break-inside: avoid; }
+  .pa-timeline tr, .pa-tip, .pa-booking, .pa-check li, .pa-emergency li, .pa-budget tr { break-inside: avoid; }
   .pa-timeline, .pa-budget { width: 100%; border-collapse: collapse; }
   .pa-timeline td, .pa-budget td { padding: 3px 6px 3px 0; border-bottom: 0.5px solid #ccc; vertical-align: top; }
   .pa-time { width: 92px; white-space: nowrap; }

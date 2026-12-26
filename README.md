@@ -32,6 +32,6 @@ Trying to catch a hard-to-get ticket? Say *"Ghibli Museum tickets go on sale on 
 
 ## Simple, local files
 
-Your entire trip is stored as a single `trip.json` and a static web page in your own folder—no account and no backend server. Map tiles and route lines are fetched from OpenStreetMap's public services (so only stop coordinates are sent there; nothing else leaves your computer). Still, keep sensitive details like passport or credit card numbers out of your trip notes. Requires Node.js 22+.
+Your entire trip is stored as a single `trip.json` and a static web page in your own folder—no account and no backend server. Map tiles and route lines come from OpenStreetMap's public services and weather from Open-Meteo; only stop coordinates are sent there, nothing else leaves your computer. Still, keep sensitive details like passport or credit card numbers out of your trip notes. Requires Node.js 22+.
 
 [How it works](SKILL.md) · [Example trip](example/trip.json) · [简体中文](README.zh.md) · [MIT License](LICENSE)

@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateTrip } from '../scripts/validate.mjs';
-import { dayPlace, fullDates, localDay } from '../scripts/weather.mjs';
+import { dayPlace } from '../scripts/weather.mjs';
+import { defaultDay, fullDates, localDay } from '../app/src/dates.js';
 
 // 用例建的临时目录跑完都删掉
 const made = [];
@@ -34,6 +35,14 @@ test('常见写错逐条报出路径', () => {
   const { errors } = validateTrip(bad);
   const joined = errors.join('\n');
   for (const p of ['$.days[0].segments[0].kind', '$.days[0].segments[1].place', '$.days[0].segments[2].end', '$.bookings[0].status', '$.places.hotel.pos', '$.checklist[1].items[0].id']) assert.ok(joined.includes(p), `应报 ${p}\n${joined}`);
+});
+
+test('预订的 startDate 不在行程那几天里：给提醒，不算错', () => {
+  const trip = structuredClone(example);
+  trip.bookings[0].startDate = '01/02';
+  const { errors, warnings } = validateTrip(trip, { projectDir: path.join(root, 'example') });
+  assert.deepEqual(errors, []);
+  assert.ok(warnings.some(w => w.startsWith('$.bookings[0].startDate') && w.includes('行程外的预订')), warnings.join('\n'));
 });
 
 test('new-trip 生成可打开的静态页，build 遇到错误不生成', async () => {
@@ -118,4 +127,27 @@ test('天气按天定完整日期和地点：跨年加一，weatherPlace 优先�
   bad.days[0].weatherPlace = 'nowhere';
   const joined = validateTrip(bad).errors.join('\n');
   for (const p of ['$.startDate', '$.days[0].weatherPlace']) assert.ok(joined.includes(p), `应报 ${p}`);
+});
+
+test('链接只收 http(s)，凭证文件只收 passes/ 里的（页面只带这个目录）', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'trip-pass-'));
+  await cp(path.join(root, 'example', 'trip.json'), path.join(dir, 'passes', 'a.png'));
+  await cp(path.join(root, 'example', 'trip.json'), path.join(dir, 'docs', 'a.png'));
+  const check = src => { const x = structuredClone(example); x.bookings[0].passes = [{ label: '票', kind: 'image', src }]; return validateTrip(x, { projectDir: dir }).errors; };
+  for (const ok of ['./passes/a.png', 'passes/a.png', 'https://example.com/a.png']) assert.deepEqual(check(ok), [], ok);
+  for (const no of ['./docs/a.png', './passes/../docs/a.png', './passes/none.png']) assert.match(check(no).join(), /passes\[0\]\.src/, no);
+
+  const bad = structuredClone(example);
+  bad.bookings[0].url = 'javascript:alert(1)';
+  bad.budget.links = [{ label: '表', url: ' data:text/html,x' }];
+  const joined = validateTrip(bad).errors.join('\n');
+  for (const p of ['$.bookings[0].url', '$.budget.links[0].url']) assert.ok(joined.includes(p), `应报 ${p}`);
+});
+
+test('没记住看哪天时：旅行期间打开今天（本机日期），出发前和回来后打开第一天', () => {
+  const trip = { startDate: '2030-12-30', days: [{ date: '12/30' }, { date: '12/31' }, { date: '01/01' }] };
+  assert.equal(defaultDay(trip, new Date(2030, 11, 31, 23, 30)), 1);
+  assert.equal(defaultDay(trip, new Date(2031, 0, 1, 0, 30)), 2, '跨年');
+  assert.equal(defaultDay(trip, new Date(2030, 11, 29)), 0);
+  assert.equal(defaultDay(trip, new Date(2031, 0, 2)), 0);
 });

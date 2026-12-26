@@ -42,6 +42,7 @@ const zh = {
   'book.less': '收起',
   'book.more': '详情',
   'book.cancel': '退改：{text}',
+  'book.outside': '行程外的预订',
   'check.progress': '行前准备进度',
   'check.count': '已完成 {done} / {total} 项（{pct}%）',
   'check.showAll': '显示全部',
@@ -52,8 +53,8 @@ const zh = {
   'mode.drive': '开车', 'mode.walk': '步行', 'mode.subway': '地铁', 'mode.shuttle': '接驳车', 'mode.flight': '飞行',
   'kind.act': '活动', 'kind.travel': '路上', 'kind.buffer': '缓冲', 'kind.free': '自由',
   'time.nextDay': '次日 {t}',
-  'time.min': '{n} 分',
-  'time.hour': '{h} 小时',
+  'time.min': '{n}分',
+  'time.hour': '{h}小时',
   'time.hourMin': '{h}小时{m}分',
   'map.optPin': '备',
   'map.opt': '备选：{name}',
@@ -90,6 +91,7 @@ const zh = {
   'place.aria': '{name} 详情',
   'place.close': '关闭地点详情',
   'place.nav': '导航',
+  'place.openMap': '在 Google 地图里看',
   'day.googleMaps': 'Google 地图导航',
   'day.navigateTo': '用 Google 地图导航至{name}',
   'place.zoom': '放大到这里',
@@ -149,6 +151,7 @@ const en: Record<Key, string> = {
   'book.less': 'Less',
   'book.more': 'Details',
   'book.cancel': 'Cancellation: {text}',
+  'book.outside': 'Bookings outside the trip days',
   'check.progress': 'Trip prep',
   'check.count': '{done} of {total} done ({pct}%)',
   'check.showAll': 'Show all',
@@ -197,6 +200,7 @@ const en: Record<Key, string> = {
   'place.aria': '{name} details',
   'place.close': 'Close place details',
   'place.nav': 'Directions',
+  'place.openMap': 'View on Google Maps',
   'day.googleMaps': 'Google Maps',
   'day.navigateTo': 'Navigate to {name} with Google Maps',
   'place.zoom': 'Zoom here',
@@ -242,6 +246,8 @@ export function setLang(next: Lang) {
 window.addEventListener('message', e => {
   const d = e.data;
   if (d && d.catbox === 'lang') { const l = norm(d.lang); if (l) setLang(l); }
+  // 外壳全屏铺进屏幕挖孔区时发 { catbox: 'safe', top, right, bottom, left, exit }（像素，不全屏时全是 0；exit 是右上角退出钮占的宽）：写成 --safe-*，样式照着让开
+  if (d && d.catbox === 'safe') for (const k of ['top', 'right', 'bottom', 'left', 'exit']) document.documentElement.style.setProperty(`--safe-${k}`, `${Number(d[k]) || 0}px`);
 });
 document.documentElement.lang = current === 'zh' ? 'zh-CN' : 'en';
 

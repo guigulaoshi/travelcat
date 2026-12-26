@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { useBackClose } from '../back';
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, X } from 'lucide-react';
@@ -70,6 +71,8 @@ export function PassModal({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  useBackClose(!!pass, onClose);
 
   if (!pass) return null;
 

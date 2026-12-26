@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { ExternalLink } from 'lucide-react';
 import type { TripData } from '../types';
+import { Linked } from './Linked';
 
 const statusColor: Record<string, string> = {
   paid: '#2ea07b',
@@ -48,7 +49,7 @@ export function BudgetTab({ budget }: { budget: TripData['budget'] }) {
                   <strong>{cat.label}</strong>
                   <span className={`mini-pill status-${cat.status}`}>{cat.statusLabel}</span>
                 </div>
-                <small>{cat.detail}</small>
+                <small><Linked text={cat.detail} /></small>
               </div>
               <b className="budget-row-amount">{cat.amount}</b>
             </li>
@@ -57,7 +58,7 @@ export function BudgetTab({ budget }: { budget: TripData['budget'] }) {
       </section>
 
       <p className="footnote">
-        {budget.currencyNote}
+        <Linked text={budget.currencyNote} />
         {budget.links?.map(l => (
           <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="inline-link">
             {l.label} <ExternalLink size={12} />

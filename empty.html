@@ -10,7 +10,8 @@
 @media (prefers-color-scheme: dark) { :root:not([data-mode=light]) { --bg: #17181c; --card: #1f2126; --ink: #eceef3; --mute: #9a9cab; --line: #2c2f37; } }
 :root[data-mode=dark] { --bg: #17181c; --card: #1f2126; --ink: #eceef3; --mute: #9a9cab; --line: #2c2f37; }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font: 14px/1.55 -apple-system, "PingFang SC", sans-serif; }
+/* 全屏铺进屏幕挖孔区时让开（--safe-* 由脚本照外壳发来的写，不全屏时是 0） */
+body { margin: 0; padding: var(--safe-top, 0px) var(--safe-right, 0px) var(--safe-bottom, 0px) var(--safe-left, 0px); min-height: 100vh; background: var(--bg); color: var(--ink); font: 14px/1.55 -apple-system, "PingFang SC", sans-serif; }
 main { max-width: 560px; margin: 0 auto; padding: 18px 16px 40px; }
 .head { padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
 h1 { margin: 0 0 8px; font-size: 20px; }
@@ -49,6 +50,8 @@ h1 { margin: 0 0 8px; font-size: 20px; }
   addEventListener('message', e => {
     if (e.data?.catbox === 'lang') { const l = norm(e.data.lang); if (l) { apply(l); try { localStorage.setItem('catbox.lang', l); } catch {} } }
     if (e.data?.catbox === 'tone') document.documentElement.dataset.mode = e.data.tone === 'dark' ? 'dark' : 'light';
+    // 外壳全屏铺进屏幕挖孔区时发 { catbox: 'safe', top, right, bottom, left }（像素，不全屏时全是 0）：写成 --safe-*，样式照着让开
+    if (e.data?.catbox === 'safe') for (const k of ['top', 'right', 'bottom', 'left']) document.documentElement.style.setProperty(`--safe-${k}`, `${Number(e.data[k]) || 0}px`);
   });
   window.catboxTone = t => { document.documentElement.dataset.mode = t === 'dark' ? 'dark' : 'light'; };
 })();

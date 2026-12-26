@@ -1,7 +1,9 @@
 import { t } from '../i18n';
 import { useState } from 'react';
 import { Check, Phone, RotateCcw, ShieldAlert } from 'lucide-react';
+import { unlessLink } from '../press';
 import type { ChecklistGroup, EmergencyContact } from '../types';
+import { Linked } from './Linked';
 
 export function ChecklistTab({
   groups,
@@ -64,18 +66,18 @@ export function ChecklistTab({
                   const isDone = !!checked[item.id];
                   return (
                     <li key={item.id} className={isDone ? 'done' : undefined}>
-                      <button type="button" className="check-row" onClick={() => onToggle(item.id)} aria-pressed={isDone}>
-                        <span className={`check-box${isDone ? ' on' : ''}`} aria-hidden="true">
+                      <div className="check-row" onClick={unlessLink(() => onToggle(item.id))}>
+                        <button type="button" role="checkbox" className={`check-box${isDone ? ' on' : ''}`} aria-checked={isDone} aria-label={item.text}>
                           {isDone && <Check size={13} strokeWidth={3} />}
-                        </span>
+                        </button>
                         <span className="check-copy">
                           <span className="check-text">
-                            {item.text}
+                            <Linked text={item.text} />
                             {item.tag && <em className="check-tag">{item.tag}</em>}
                           </span>
-                          {item.detail && <small>{item.detail}</small>}
+                          {item.detail && <small><Linked text={item.detail} /></small>}
                         </span>
-                      </button>
+                      </div>
                     </li>
                   );
                 })}
@@ -98,13 +100,13 @@ export function ChecklistTab({
                   <strong>{e.title}</strong>
                   {e.number && (
                     e.tel ? (
-                      <a className="tel-link" href={`tel:${e.tel}`}>
+                      <a className="tel-link" href={`tel:${e.tel}`} target="_top">
                         <Phone size={13} /> {e.number}
                       </a>
-                    ) : <span className="tel-link">{e.number}</span>
+                    ) : <span className="tel-link"><Linked text={e.number} /></span>
                   )}
                 </div>
-                <p>{e.detail}</p>
+                <p><Linked text={e.detail} /></p>
               </div>
             ))}
           </div>

@@ -16,6 +16,7 @@ const PASS_KINDS = ['qr', 'barcode', 'pdf', 'image'];
 const BUDGET_STATUSES = ['paid', 'booked', 'onsite', 'estimate'];
 const MMDD = /^(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])$/;
 const HHMM = /^([01]?\d|2\d|3\d|4[0-7]):[0-5]\d$/;
+const HTTP = /^https?:\/\//i;
 
 export function validateTrip(trip, { projectDir = '' } = {}) {
   const errors = [], warnings = [];
@@ -27,6 +28,7 @@ export function validateTrip(trip, { projectDir = '' } = {}) {
     if (typeof o[k] !== 'string') { err(`${p}.${k}`, '应为字符串'); return false; }
     return true;
   };
+  const link = (o, k, p, required = true) => { if (str(o, k, p, required) && !HTTP.test(o[k])) err(`${p}.${k}`, '应为 http:// 或 https:// 开头的网址'); };
   const oneOf = (o, k, list, p, required = true) => {
     if (o[k] === undefined) { if (required) err(`${p}.${k}`, `缺少字段，可选值：${list.join(' / ')}`); return; }
     if (!list.includes(o[k])) err(`${p}.${k}`, `「${o[k]}」不在可选值里：${list.join(' / ')}`);
@@ -114,20 +116,26 @@ export function validateTrip(trip, { projectDir = '' } = {}) {
     const p = `$.bookings[${i}]`;
     if (!isObj(b)) return err(p, '应为对象');
     for (const k of ['id', 'date', 'title', 'statusLabel', 'notes']) str(b, k, p);
-    for (const k of ['time', 'subtitle', 'price', 'confirmation', 'cancelDeadline', 'url']) str(b, k, p, false);
+    for (const k of ['time', 'subtitle', 'price', 'confirmation', 'cancelDeadline']) str(b, k, p, false);
+    link(b, 'url', p, false);
     if (typeof b.id === 'string') { if (ids.has(b.id)) err(`${p}.id`, `id「${b.id}」重复`); ids.add(b.id); }
     oneOf(b, 'category', CATEGORIES, p);
     oneOf(b, 'status', STATUSES, p);
     if (b.alert !== undefined) oneOf(b, 'alert', ALERTS, p);
     for (const k of ['startDate', 'endDate']) if (b[k] !== undefined && !(typeof b[k] === 'string' && MMDD.test(b[k]))) err(`${p}.${k}`, `「${b[k]}」应为 MM/DD`);
     if (b.startDate === undefined) warn(p, '没写 startDate，预订总表里排不进具体某天');
+    else if (seenDates.size && !seenDates.has(b.startDate)) warn(`${p}.startDate`, `${b.startDate} 不在 days 的日期里，预订总表会把它列到表下面「行程外的预订」`);
     arr(b, 'places', p, false).forEach((id, j) => placeRef(id, `${p}.places[${j}]`));
     arr(b, 'passes', p, false).forEach((x, j) => {
       const q = `${p}.passes[${j}]`;
       if (!isObj(x)) return err(q, '应为 { label, kind, value | src }');
       str(x, 'label', q); oneOf(x, 'kind', PASS_KINDS, q); str(x, 'meta', q, false); str(x, 'hint', q, false);
       if (x.value === undefined && x.src === undefined) err(q, '要么给 value（二维码内容），要么给 src（./passes/文件）');
-      if (typeof x.src === 'string' && projectDir && !/^https?:/.test(x.src) && !existsSync(path.join(projectDir, x.src))) err(`${q}.src`, `找不到文件 ${x.src}（相对项目目录）`);
+      if (typeof x.src === 'string' && !HTTP.test(x.src)) {
+        const file = path.resolve(projectDir, x.src);
+        if (!file.startsWith(path.resolve(projectDir, 'passes') + path.sep)) err(`${q}.src`, `${x.src} 不在 passes/ 里：页面只带这个目录，把文件放进去`);
+        else if (projectDir && !existsSync(file)) err(`${q}.src`, `找不到文件 ${x.src}（相对项目目录）`);
+      }
     });
   });
 
@@ -144,12 +152,12 @@ export function validateTrip(trip, { projectDir = '' } = {}) {
     });
   });
 
-  arr(trip, 'emergency', '$').forEach((c, i) => { const p = `$.emergency[${i}]`; if (!isObj(c)) return err(p, '应为对象'); str(c, 'title', p); str(c, 'detail', p); for (const k of ['number', 'tel', 'url']) str(c, k, p, false); });
+  arr(trip, 'emergency', '$').forEach((c, i) => { const p = `$.emergency[${i}]`; if (!isObj(c)) return err(p, '应为对象'); str(c, 'title', p); str(c, 'detail', p); for (const k of ['number', 'tel']) str(c, k, p, false); link(c, 'url', p, false); });
 
   if (!isObj(trip.budget)) err('$.budget', '缺少字段（{ headline, currencyNote, categories }）');
   else {
     str(trip.budget, 'headline', '$.budget'); str(trip.budget, 'currencyNote', '$.budget');
-    arr(trip.budget, 'links', '$.budget', false).forEach((l, i) => { if (!isObj(l)) return err(`$.budget.links[${i}]`, '应为 { label, url }'); str(l, 'label', `$.budget.links[${i}]`); str(l, 'url', `$.budget.links[${i}]`); });
+    arr(trip.budget, 'links', '$.budget', false).forEach((l, i) => { if (!isObj(l)) return err(`$.budget.links[${i}]`, '应为 { label, url }'); str(l, 'label', `$.budget.links[${i}]`); link(l, 'url', `$.budget.links[${i}]`); });
     arr(trip.budget, 'categories', '$.budget').forEach((c, i) => {
       const p = `$.budget.categories[${i}]`;
       if (!isObj(c)) return err(p, '应为对象');

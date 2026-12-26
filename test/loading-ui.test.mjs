@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import http from 'node:http';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { openBrowser } = await import(new URL('../../../platform/test/_browser.mjs', import.meta.url)).catch(() => ({}));
@@ -108,4 +108,46 @@ test('行程页：读行程和地图时转圈，读失败给一句话不露原�
     await new Promise(r => server.close(r));
     await rm(top, { recursive: true, force: true });
   }
+});
+
+test('地图标签：地点名和路段标题带尖括号时原样显示，不当成网页代码', { skip: !openBrowser && '没有无头浏览器' }, async t => {
+  const b = await openBrowser();
+  if (!b) return t.skip('没有无头浏览器');
+  const dir = await mkdtemp(path.join(tmpdir(), 'trip-label-'));
+  try {
+    const trip = JSON.parse(await readFile(path.join(root, 'example', 'trip.json'), 'utf8'));
+    const evil = '<img src=x onerror=1>';
+    for (const p of Object.values(trip.places)) p.name = evil;
+    for (const s of trip.days[0].segments) s.label = evil;
+    trip.days[0].options = [{ place: Object.keys(trip.places).find(k => !trip.days[0].segments.some(s => [s.place, s.leg?.from, s.leg?.to].includes(k))), note: '备选' }];
+    await writeFile(path.join(dir, 'trip.json'), JSON.stringify(trip));
+    execFileSync(process.execPath, [path.join(root, 'scripts', 'build.mjs'), dir], { stdio: 'pipe', env: { ...process.env, CATBOX_API: 'http://127.0.0.1:9' } });
+    const page = await b.newPage();
+    // 假的地图库：标签内容照 Leaflet 的规矩放（字符串当 HTML，节点直接放进去）
+    await page.route('https://unpkg.com/**', route => route.fulfill({ contentType: route.request().url().endsWith('.js') ? 'text/javascript' : 'text/css', body: route.request().url().endsWith('.js') ? `
+      const it = () => new Proxy({ bindTooltip(c) { const d = document.createElement('div'); d.className = 'fake-tip'; if (typeof c === 'string') d.innerHTML = c; else d.append(c); document.body.append(d); return this; }, getElement: () => null }, { get: (o, k) => o[k] || function () { return this; } });
+      window.L = { map: it, tileLayer: it, layerGroup: it, polyline: it, marker: it, divIcon: () => ({}) };` : '' }));
+    await page.goto(pathToFileURL(path.join(dir, '.catbox', 'tabs', 'itinerary', 'index.html')).href);
+    await page.waitForSelector('.fake-tip', { state: 'attached' });
+    assert.equal(await page.locator('.fake-tip img').count(), 0);
+    const tips = await page.locator('.fake-tip').allTextContents();
+    assert.ok(tips.some(x => x.startsWith(evil + ' ·')), '路段标签');
+    assert.ok(tips.some(x => x === evil), '地点标签');
+    assert.ok(tips.some(x => x !== evil && !x.startsWith(evil) && x.includes(evil)), `备选标签：${tips}`);
+  } finally { await b.close(); await rm(dir, { recursive: true, force: true }); }
+});
+
+test('打印全部上的日期按本机时区，西边的傍晚不印成明天', { skip: !openBrowser && '没有无头浏览器' }, async t => {
+  const b = await openBrowser();
+  if (!b) return t.skip('没有无头浏览器');
+  const dir = await mkdtemp(path.join(tmpdir(), 'trip-print-'));
+  try {
+    execFileSync(process.execPath, [path.join(root, 'scripts', 'new-trip.mjs'), dir], { stdio: 'pipe', env: { ...process.env, CATBOX_API: 'http://127.0.0.1:9' } });
+    const page = await (await b.newContext({ timezoneId: 'America/Los_Angeles' })).newPage();
+    await page.route('https://unpkg.com/**', route => route.abort());
+    await page.clock.setFixedTime(new Date('2030-03-02T03:00:00Z'));
+    await page.goto(pathToFileURL(path.join(dir, '.catbox', 'tabs', 'itinerary', 'index.html')).href);
+    await page.waitForSelector('.pa-cover small', { state: 'attached' });
+    assert.match(await page.textContent('.pa-cover small'), /2030-03-01/);
+  } finally { await b.close(); await rm(dir, { recursive: true, force: true }); }
 });

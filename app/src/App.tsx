@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { CalendarDays, CheckSquare, Printer, Ticket, Wallet } from 'lucide-react';
 import { loadTripBundle } from './data';
 import { t, useLang, type Key } from './i18n';
+import { defaultDay } from './dates.js';
+import { readView, saveView } from './view';
+import { useBackClose } from './back';
 import type { RouteTable, TripData, WeatherData } from './types';
 import { ItineraryTab } from './components/ItineraryTab';
 import { BookingsTab } from './components/BookingsTab';
@@ -22,6 +25,8 @@ const TABS: { key: TabKey; label: Key; icon: typeof CalendarDays }[] = [
   { key: 'budget', label: 'tab.budget', icon: Wallet },
 ];
 
+const isTab = (v: unknown): v is TabKey => TABS.some(x => x.key === v);
+
 function readTabFromHash(): TabKey {
   const h = window.location.hash.replace(/^#\/?/, '').trim();
   if (h === 'bookings' || h === 'passes') return 'bookings';
@@ -33,8 +38,10 @@ export function App() {
   const [bundle, setBundle] = useState<{ trip: TripData; routes: RouteTable; weather: WeatherData | null } | null>(null);
   const [err, setErr] = useState<string>('');
   const [tab, setTab] = useState<TabKey>(readTabFromHash);
+  const [dayIndex, setDayIndex] = useState(0);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [printMenu, setPrintMenu] = useState(false);
+  useBackClose(printMenu, () => setPrintMenu(false));
   useLang();
 
   // 打印：这一页照旧；「打印全部」挂上标记只印整趟行程那一份，打完拿掉
@@ -72,6 +79,10 @@ export function App() {
   useEffect(() => {
     loadTripBundle()
       .then(res => {
+        // 上次看到哪就回到哪：地址里写明了页签的听地址的；没记住看哪天时，旅行期间打开今天，其余第一天
+        const seen = readView(res.trip.id), at = res.trip.days.findIndex(d => d.date === seen.date);
+        if (!window.location.hash && isTab(seen.tab)) { setTab(seen.tab); showTabInUrl(seen.tab); }
+        setDayIndex(at >= 0 ? at : defaultDay(res.trip));
         setBundle(res);
         document.title = `${res.trip.title} · ${res.trip.durationLabel}`;
         const storageKey = `catbox-trip-check:${res.trip.id}`;
@@ -95,10 +106,47 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  const switchTab = (next: TabKey) => {
-    setTab(next);
+  // 滚动位置：内容画好先回到记住的地方，再开始记。框还藏着（没有高度）时滚不动，等它露出来、高度撑开再滚
+  const tripId = bundle?.trip.id;
+  useLayoutEffect(() => {
+    if (!tripId) return;
+    const y = readView(tripId).y || 0;
+    let restored = false;
+    // 换了页签、自己滑过，就不再往回滚
+    const settle = () => { restored = true; };
+    const restore = () => {
+      if (restored || !window.innerHeight) return;
+      if (!y) { restored = true; return; }
+      window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
+      if (Math.abs(window.scrollY - y) <= 2 || document.documentElement.scrollHeight > window.innerHeight) {
+        restored = true;
+      }
+    };
+    const save = () => { if (restored && window.innerHeight) saveView(tripId, { y: Math.round(window.scrollY) }); };
+    restore();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(restore) : null;
+    ro?.observe(document.documentElement);
+    window.addEventListener('resize', restore);
+    window.addEventListener('scroll', save, { passive: true });
+    const byHand = ['wheel', 'touchmove', 'pointerdown', 'keydown', 'hashchange'];
+    for (const n of byHand) window.addEventListener(n, settle, { passive: true });
+    return () => { for (const n of byHand) window.removeEventListener(n, settle); ro?.disconnect(); window.removeEventListener('resize', restore); window.removeEventListener('scroll', save); };
+  }, [tripId]);
+
+  const showTabInUrl = (next: TabKey) => {
     const targetHash = next === 'itinerary' ? '#/' : `#/${next}`;
     if (window.location.hash !== targetHash) window.history.replaceState(null, '', targetHash);
+  };
+
+  const chooseDay = (next: number) => {
+    setDayIndex(next);
+    if (bundle) saveView(bundle.trip.id, { date: bundle.trip.days[next].date });
+  };
+
+  const switchTab = (next: TabKey) => {
+    setTab(next);
+    showTabInUrl(next);
+    if (bundle) saveView(bundle.trip.id, { tab: next, y: 0 });
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
 
@@ -151,11 +199,11 @@ export function App() {
             <div className="brand-copy" translate="no">
               <h1>{trip.title}</h1>
               <div className="brand-sub">
-                <span>{trip.durationLabel}</span>
-                <i>·</i>
-                <span>{trip.dateRange}</span>
-                <i>·</i>
-                <span>{trip.travelers}</span>
+                <div>
+                  <span>{trip.durationLabel}</span>
+                  <span>{trip.dateRange}</span>
+                  <span>{trip.travelers}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -216,9 +264,9 @@ export function App() {
 
       <main className="main-area" translate="no">
         {tab === 'itinerary' && (
-          <ItineraryTab days={trip.days} places={trip.places} routes={routes} calendarDates={trip.calendarDates} bookings={trip.bookings} weather={weather} />
+          <ItineraryTab key={trip.id} index={dayIndex} onDay={chooseDay} days={trip.days} places={trip.places} routes={routes} calendarDates={trip.calendarDates} bookings={trip.bookings} weather={weather} />
         )}
-        {tab === 'bookings' && <BookingsTab days={trip.days} bookings={trip.bookings} />}
+        {tab === 'bookings' && <BookingsTab days={trip.days} bookings={trip.bookings} places={trip.places} />}
         {tab === 'checklist' && (
           <ChecklistTab
             groups={trip.checklist}

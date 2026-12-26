@@ -11,7 +11,8 @@ import {
   Image as ImageIcon,
   QrCode,
 } from 'lucide-react';
-import type { BookingItem, PassAttachment, TripDay } from '../types';
+import type { BookingItem, PassAttachment, Place, TripDay } from '../types';
+import { Linked, PlaceLine } from './Linked';
 import { PassModal } from './QrPassModal';
 
 type FilterKey = 'all' | 'todo' | 'booked';
@@ -83,17 +84,20 @@ function packBucketsIntoLane(
  * 不按「机票/租车/住宿/门票」硬切分，而是按日程自然排布：
  * - 第 1 内容列（当日预订）：放每天的单日预订（机票、餐厅、门票、单日活动，及无冲突的机动备选）
  * - 右侧跨日列（自动贪心分轨）：放跨多天的预订与连续住宿链（同轨绝不重叠，跨天自动 rowSpan 纵向合并）
+ * - 排不进任何一天的（outside）：列在表下面「行程外的预订」
  */
 function buildUnifiedLanes(bookings: BookingItem[], dayDates: string[]): {
   daily: LaneMap;
   spanLanes: LaneMap[];
+  outside: BookingItem[];
 } {
   const dailyBuckets = new Map<string, { start: number; end: number; items: BookingItem[] }>();
   const spanEntries: { start: number; end: number; item: BookingItem }[] = [];
+  const outside: BookingItem[] = [];
 
   for (const item of bookings) {
     const span = resolveSpan(item, dayDates);
-    if (!span) continue;
+    if (!span) { outside.push(item); continue; }
     const [start, end] = span;
     const isMultiDayTrack = item.category === 'stay' || item.category === 'car' || (end > start && item.status !== 'optional');
     if (isMultiDayTrack) {
@@ -129,6 +133,7 @@ function buildUnifiedLanes(bookings: BookingItem[], dayDates: string[]): {
   return {
     daily: packBucketsIntoLane([...dailyBuckets.values()]),
     spanLanes: rawLanes.map(l => packBucketsIntoLane(l.items)),
+    outside,
   };
 }
 
@@ -140,9 +145,11 @@ function passListFor(item: BookingItem): PassAttachment[] {
 export function BookingsTab({
   days,
   bookings,
+  places,
 }: {
   days: TripDay[];
   bookings: BookingItem[];
+  places: Record<string, Place>;
 }) {
   const [filter, setFilter] = useState<FilterKey>('all');
   const [activePass, setActivePass] = useState<{ booking: BookingItem; passes: PassAttachment[] } | null>(null);
@@ -157,7 +164,7 @@ export function BookingsTab({
     booked: bookings.filter(b => b.status === 'booked').length,
   }), [bookings]);
 
-  const { daily, spanLanes } = useMemo(
+  const { daily, spanLanes, outside } = useMemo(
     () => buildUnifiedLanes(bookings, dayDates),
     [bookings, dayDates],
   );
@@ -181,6 +188,75 @@ export function BookingsTab({
   const matchesFilter = (item: BookingItem) => {
     if (filter === 'all') return true;
     return item.status === filter;
+  };
+
+  const renderItem = (item: BookingItem, showDate = false) => {
+    const passes = passListFor(item);
+    const dim = !matchesFilter(item);
+    const expanded = expandedId === item.id;
+    return (
+      <div
+        key={item.id}
+        className={`m-item status-${item.status}${item.alert ? ` alert-${item.alert}` : ''}${dim ? ' is-dim' : ''}`}
+      >
+        <div className="m-top">
+          <span className={`status-badge status-${item.status}`}>{item.statusLabel}</span>
+          {(showDate || item.time) && <span className="m-time">{[showDate && item.date, item.time].filter(Boolean).join(' · ')}</span>}
+        </div>
+
+        <div className="m-title">
+          {item.url ? (
+            <a href={item.url} target="_blank" rel="noreferrer">
+              {item.title} <ExternalLink size={11} />
+            </a>
+          ) : item.title}
+        </div>
+
+        {item.price && <div className="m-price">{item.price}</div>}
+
+        <div className="m-actions">
+          {passes.length > 0 && (
+            <button
+              type="button"
+              className="pass-btn"
+              onClick={() => setActivePass({ booking: item, passes })}
+            >
+              <PassIcon kind={passes[0].kind} />
+              <span>{passes.every(p => p.kind === 'qr') ? t('book.qr') : t('book.pass')}{passes.length > 1 ? ` ×${passes.length}` : ''}</span>
+            </button>
+          )}
+          {item.confirmation && (
+            <button
+              type="button"
+              className="code-link"
+              onClick={() => copyConf(item)}
+              title={t('book.copyConf')}
+            >
+              <span>{item.confirmation}</span>
+              {copiedId === item.id ? <Check size={11} /> : <Copy size={11} />}
+            </button>
+          )}
+          <button
+            type="button"
+            className="detail-btn"
+            onClick={() => setExpandedId(expanded ? '' : item.id)}
+            aria-expanded={expanded}
+          >
+            <span>{expanded ? t('book.less') : t('book.more')}</span>
+            {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+          </button>
+        </div>
+
+        {expanded && (
+          <div className="m-detail">
+            {item.subtitle && <div className="m-sub"><Linked text={item.subtitle} /></div>}
+            {item.cancelDeadline && <div className="m-cancel"><Linked text={t('book.cancel', { text: item.cancelDeadline })} /></div>}
+            <p><Linked text={item.notes} /></p>
+            {item.places?.map(key => places[key] && <PlaceLine key={key} place={places[key]} />)}
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -245,73 +321,7 @@ export function BookingsTab({
                       className={`cell-booked${lane.isPrimary ? ' is-daily' : ' is-lane'}${isSpan ? ' is-span' : ''}`}
                     >
                       <div className="cell-stack">
-                        {slot.items.map(item => {
-                          const passes = passListFor(item);
-                          const dim = !matchesFilter(item);
-                          const expanded = expandedId === item.id;
-                          return (
-                            <div
-                              key={item.id}
-                              className={`m-item status-${item.status}${item.alert ? ` alert-${item.alert}` : ''}${dim ? ' is-dim' : ''}`}
-                            >
-                              <div className="m-top">
-                                <span className={`status-badge status-${item.status}`}>{item.statusLabel}</span>
-                                {item.time && <span className="m-time">{item.time}</span>}
-                              </div>
-
-                              <div className="m-title">
-                                {item.url ? (
-                                  <a href={item.url} target="_blank" rel="noreferrer">
-                                    {item.title} <ExternalLink size={11} />
-                                  </a>
-                                ) : item.title}
-                              </div>
-
-                              {item.price && <div className="m-price">{item.price}</div>}
-
-                              <div className="m-actions">
-                                {passes.length > 0 && (
-                                  <button
-                                    type="button"
-                                    className="pass-btn"
-                                    onClick={() => setActivePass({ booking: item, passes })}
-                                  >
-                                    <PassIcon kind={passes[0].kind} />
-                                    <span>{passes.every(p => p.kind === 'qr') ? t('book.qr') : t('book.pass')}{passes.length > 1 ? ` ×${passes.length}` : ''}</span>
-                                  </button>
-                                )}
-                                {item.confirmation && (
-                                  <button
-                                    type="button"
-                                    className="code-link"
-                                    onClick={() => copyConf(item)}
-                                    title={t('book.copyConf')}
-                                  >
-                                    <span>{item.confirmation}</span>
-                                    {copiedId === item.id ? <Check size={11} /> : <Copy size={11} />}
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  className="detail-btn"
-                                  onClick={() => setExpandedId(expanded ? '' : item.id)}
-                                  aria-expanded={expanded}
-                                >
-                                  <span>{expanded ? t('book.less') : t('book.more')}</span>
-                                  {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                                </button>
-                              </div>
-
-                              {expanded && (
-                                <div className="m-detail">
-                                  {item.subtitle && <div className="m-sub">{item.subtitle}</div>}
-                                  {item.cancelDeadline && <div className="m-cancel">{t('book.cancel', { text: item.cancelDeadline })}</div>}
-                                  <p>{item.notes}</p>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
+                        {slot.items.map(item => renderItem(item))}
                       </div>
                     </td>
                   );
@@ -321,6 +331,13 @@ export function BookingsTab({
           </tbody>
         </table>
       </div>
+
+      {outside.length > 0 && (
+        <section className="outside-bookings">
+          <h3>{t('book.outside')}</h3>
+          <div className="cell-stack">{outside.map(item => renderItem(item, true))}</div>
+        </section>
+      )}
 
       {activePass && (
         <PassModal

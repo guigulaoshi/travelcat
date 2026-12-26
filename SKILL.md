@@ -23,7 +23,7 @@ description: >
    node <模板目录>/compat/open-ui.mjs <旅行目录>
    ```
    按你读到这份 SKILL.md 的路径写 `<模板目录>`，别在当前工作区里找 `templates/`。
-   它在后台起好服务（已在跑就复用）、立刻返回，并打印「行程」页网址和你这家 App 怎么把它打开（Claude 用 `preview_start`、豆包用 `present_files`……），照做。页面是 `<旅行目录>/.catbox/tabs/itinerary/index.html`，还没有就先做下面「工作流程」第 1 步（新建会顺带生成）再跑；它起一个只读的本机静态服务（预览栏不开 `file://`，OpenStreetMap 底图也要求带来源），重新生成后刷新页面就是新版本。各家 App 的差别都在 [compat/README.md](compat/README.md)。
+   它在后台起好服务（已在跑就复用）、立刻返回，并打印「行程」页网址和你这家 App 怎么把它打开，照做。页面是 `<旅行目录>/.catbox/tabs/itinerary/index.html`，还没有就先做下面「工作流程」第 1 步（新建会顺带生成）再跑；它起一个只读的本机静态服务（预览栏不开 `file://`，OpenStreetMap 底图也要求带来源），重新生成后刷新页面就是新版本。各家 App 的差别都在 [compat/README.md](compat/README.md)。
 3. 回话里告诉用户页面开在哪。做完这一步再往下。
 
 ## 工作流程
@@ -34,6 +34,8 @@ description: >
 4. **天气（可选）**：`node <模板目录>/scripts/weather.mjs <旅行目录>` —— 取未来 16 天内每一天的天气预报（Open-Meteo，免费、不要钥匙），写进 `weather.json`；生成后每天标题下显示天气、最低~最高温（摄氏度）、降水概率和降水量/降雪，日历格里显示小图标和最高温。会把当天地点的坐标发给 Open-Meteo。取不到的天保留上次的结果；出发前每天重跑一次再生成。
 5. **生成**：`node <模板目录>/scripts/build.mjs <旅行目录>` —— 先校验 `trip.json`，有错误会逐条列出 JSON 路径和原因、不生成页面；没错不到 1 秒生成 `.catbox/tabs/itinerary/`。只想校验：`node <模板目录>/scripts/validate.mjs <旅行目录>`。
 6. **给用户看新版本**：照「第一步」末尾刷新，并告诉用户文件在哪。
+
+页面刷新后留在用户正在看的页签、日期和位置；第一次打开时，旅行期间停在今天，其余停在第一天。
 
 每次改完 `trip.json` 都要重新跑第 5 步，并把校验给出的「提醒」看一遍（天气重跑第 4 步后再跑第 5 步）。
 
@@ -52,6 +54,7 @@ description: >
 - **地点**：`places` 是「编号 → `{ name, pos: [纬度, 经度], address?, note?, phone? }`」字典，坐标要查准（地图和路线都靠它）；行程里一律用编号引用。点地图上的地点弹出地点卡（地址、电话、导航、当天在这里的安排与相关预订）；地图支持双指/触控板捏合缩放，普通滚动仍滚页面。
 - **每天**：`days[]` 每项含 `date`、`weekday`、`shortTag`（日历上的两三个字）、`theme`（`flight` / `highlight` / `city` / `flex`）、`clock`（如「东京时间」）、`departLabel`、`returnLabel`、`title`、`tip`、`segments`、可选 `options`（备选地点 `{ place, note }`）、`tzShift`（当天中途换时区 `{ fromMinute, offsetHours, label }`）与 `weatherPlace`（看哪个地点的天气，默认取当天最后一个不是 `home` 的地点）。
 - **时段**：`segments[]` 按时间顺序首尾相接，每段 `{ start, end, kind, label, note?, place?, leg? }`。`kind`：`act` 活动 / `travel` 路上 / `buffer` 缓冲 / `free` 自由。路上的段写 `leg: { from, to, mode, route? }`，`mode`：`drive` / `walk` / `subway` / `shuttle` / `flight`；`route` 省略时按「起点-终点」去 `routes.json` 找。
+- **联系方式**：地点的 `phone`、`address` 和各处备注、清单、提示里的电话、邮箱，页面上自动能点（拨号、写信、开 Google 地图），写成普通文字就行，不用写链接标记。电话写全（带国家码或区号、有分隔），订单号、确认号写明是什么，免得被当成电话。
 - **预订**：`bookings[]` 自动排成按天的总表（跨多天的住宿、租车纵向合并）。每项 `{ id, category, date, startDate, endDate, time?, title, subtitle?, status, statusLabel, alert?, price?, confirmation?, cancelDeadline?, url?, notes, places?, passes? }`；`places` 是关联地点编号数组，点地图上该地点时地点卡里列出这项预订并直接显示二维码；`category`：`flight` / `stay` / `car` / `dining` / `ticket`；`status`：`booked` / `todo` / `optional` / `free`；`alert`：`watch` / `urgent`。
 - **凭证**：`passes[]` 每项 `{ label, kind, value | src, meta? }`：`kind: "qr"` + `value` 自动生成可扫二维码，`value` 必须是从原始二维码解码出的内容（先解码核对再写），没有真实凭证就不放，不拿确认号伪造；一单多人多码就放多条（如「成人 1 / 成人 2 / 儿童」），浮层里可左右切换；`kind: "qr" | "barcode" | "image"` + `src: "./passes/文件.png"` 显示本地图片；`kind: "pdf"` + `src` 提供原件。点「凭证」弹出强制白底高对比浮层，深色模式下也能直接给闸机扫。
 - **清单**：`checklist[]` 分组 `{ id, title, items: [{ id, text, detail?, tag?, defaultDone? }] }`，`id` 全局不重复；勾选状态存在浏览器本地。`emergency[]` 紧急联系 `{ title, number?, tel?, detail, url? }`。

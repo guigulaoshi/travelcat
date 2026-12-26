@@ -4,6 +4,9 @@ import { Play, Pause, Compass, X, Navigation, Phone, ExternalLink, MapPin } from
 import type { BookingItem, Kind, Mode, PassAttachment, Place, RouteTable, Segment, TripDay, WeatherData } from '../types';
 import { WeatherBar, WeatherMini } from './Weather';
 import { PassModal, PassThumb } from './QrPassModal';
+import { AddressLink, Linked } from './Linked';
+import { fitMap, labelSides, sideOffset } from '../map-fit.js';
+import { unlessLink } from '../press';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet';
 const weekdays = () => [0, 1, 2, 3, 4, 5, 6].map(i => t(`wd.${i}` as Key));
@@ -194,39 +197,49 @@ function bindSafariGesture(map: any, el: HTMLElement) {
   };
 }
 
+/** 地图上地点标签有多宽（字体照 styles.css 的 .map-label，含左右内边距和描边） */
+let ruler: CanvasRenderingContext2D | null = null;
+function labelWidth(el: HTMLElement, text: string, max: number) {
+  ruler ||= document.createElement('canvas').getContext('2d');
+  if (!ruler) return max;
+  ruler.font = `700 ${0.73 * parseFloat(getComputedStyle(document.documentElement).fontSize)}px ${getComputedStyle(el.parentElement || el).fontFamily}`;
+  return Math.min(max, Math.ceil(ruler.measureText(text).width) + 15);
+}
+
+/** 地图库把字符串标签当 HTML：行程里的文字一律包成文本节点再给它 */
+const plain = (text: string) => document.createTextNode(text);
+
 function loadLeaflet(): Promise<any> {
   const w = window as any;
-  if (w.L) return Promise.resolve(w.L);
   if (!w.__leafletLoading) {
-    w.__leafletLoading = new Promise((resolve, reject) => {
-      if (!document.querySelector(`link[href="${LEAFLET}.css"]`)) {
-        const css = document.createElement('link');
-        css.rel = 'stylesheet';
-        css.href = `${LEAFLET}.css`;
-        document.head.appendChild(css);
-      }
+    // 样式也等到：没有它标签量不准宽度，会飘离标记。样式取不到不算失败
+    const css = new Promise<void>(resolve => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = `${LEAFLET}.css`;
+      link.onload = link.onerror = () => resolve();
+      document.head.appendChild(link);
+    });
+    const js = new Promise<void>((resolve, reject) => {
+      if (w.L) { resolve(); return; }
       const script = document.createElement('script');
       script.src = `${LEAFLET}.js`;
       script.onload = () => {
-        if (w.L) resolve(w.L);
-        else {
-          delete w.__leafletLoading;
-          script.remove();
-          reject(new Error('Leaflet failed to initialize'));
-        }
+        if (w.L) resolve();
+        else { script.remove(); reject(new Error('Leaflet failed to initialize')); }
       };
-      script.onerror = err => {
-        delete w.__leafletLoading;
-        script.remove();
-        reject(err);
-      };
+      script.onerror = err => { script.remove(); reject(err); };
       document.head.appendChild(script);
     });
+    w.__leafletLoading = Promise.all([js, css]).then(() => w.L);
+    w.__leafletLoading.catch(() => { delete w.__leafletLoading; });   // 下次再试
   }
   return w.__leafletLoading;
 }
 
 export function ItineraryTab({
+  index,
+  onDay,
   days,
   places,
   routes,
@@ -234,6 +247,8 @@ export function ItineraryTab({
   bookings = [],
   weather = null,
 }: {
+  index: number;
+  onDay: (next: number) => void;
   days: TripDay[];
   places: Record<string, Place>;
   routes: RouteTable;
@@ -241,9 +256,9 @@ export function ItineraryTab({
   bookings?: BookingItem[];
   weather?: WeatherData | null;
 }) {
-  const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
-  const [minute, setMinute] = useState<number>(() => toMinutes(days[0].segments[0].start));
+  const [minute, setMinute] = useState<number>(() => toMinutes((days[index] || days[0]).segments[0].start));
+  const [mapWidth, setMapWidth] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [mapState, setMapState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [placeKey, setPlaceKey] = useState<string | null>(null);
@@ -308,7 +323,7 @@ export function ItineraryTab({
 
   const choose = (next: number) => {
     setPlaying(false);
-    setIndex(next);
+    onDay(next);
     setPicked(null);
     setPlaceKey(null);
     setMinute(toMinutes(days[next].segments[0].start));
@@ -385,6 +400,8 @@ export function ItineraryTab({
       L.tileLayer(tiles.url, { maxZoom: 18, attribution: tiles.attribution }).addTo(map.current);
       layer.current = L.layerGroup().addTo(map.current);
       personLayer.current = L.layerGroup().addTo(map.current);
+      setMapWidth(holder.current.clientWidth);
+      map.current.on('resize', () => setMapWidth(holder.current?.clientWidth || 0));
       setMapState('ready');
     }).catch(() => setMapState('failed'));
     return () => {
@@ -420,48 +437,24 @@ export function ItineraryTab({
         weight: isFlight ? (active ? 4.5 : 3) : (active ? 6 : 4.5),
         opacity: picked === null || active ? (isFlight ? 0.7 : 0.85) : 0.3,
         dashArray: isFlight ? '8 8' : (segment.leg.mode === 'walk' || segment.leg.mode === 'subway' ? '4 8' : undefined),
-      }).bindTooltip(`${segment.label} · ${modeLabel(segment.leg.mode)}`, { sticky: true })
+      }).bindTooltip(plain(`${segment.label} · ${modeLabel(segment.leg.mode)}`), { sticky: true })
         .on('click', () => { setPlaying(false); setPicked(order); setMinute(Math.round((toMinutes(segment.start) + toMinutes(segment.end)) / 2)); })
         .addTo(layer.current);
       all.push(...path);
     });
 
-    const focus = chosen ? [chosen.leg?.from ?? chosen.place, chosen.leg?.to] : [];
-    const flightEndpoints = isFlightActive && chosen?.leg ? [chosen.leg.from, chosen.leg.to] : [];
-    seen.forEach((key, order) => {
-      const place = places[key];
-      const icon = L.divIcon({
-        className: '', iconSize: [28, 28], iconAnchor: [14, 14],
-        html: `<span class="map-pin${focus.includes(key) ? ' on' : ''}">${order + 1}</span>`,
-      });
-      const marker = L.marker(place.pos, { icon, zIndexOffset: focus.includes(key) ? 500 : 0, title: t('place.openTitle', { name: place.name }) });
-      if (!isFlightActive || flightEndpoints.includes(key)) {
-        marker.bindTooltip(place.name, {
-          permanent: true,
-          interactive: true,
-          direction: order % 2 ? 'left' : 'right',
-          offset: order % 2 ? [-14, 0] : [14, 0],
-          className: 'map-label',
-        });
-      }
-      marker.on('click', () => openPlace(key));
-      marker.addTo(layer.current);
-      all.push([...place.pos]);
-    });
+    const optionKeys = (day.options ?? []).map(o => o.place).filter(k => places[k] && !seen.includes(k));
+    const labelled = (isFlightActive ? seen.filter(k => k === chosen?.leg?.from || k === chosen?.leg?.to) : seen);
+    const labelKeys = [...labelled, ...optionKeys];
+    const labelText = (key: string) => (optionKeys.includes(key) ? t('map.opt', { name: places[key].name }) : places[key].name);
+    const labelMax = Math.min(190, Math.round(mapWidth * 0.45));
+    holder.current?.style.setProperty('--label-max', `${labelMax}px`);
 
-    (day.options ?? []).forEach(option => {
-      const place = places[option.place];
-      if (!place || seen.includes(option.place)) return;
-      const icon = L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: `<span class="map-pin opt">${t('map.optPin')}</span>` });
-      L.marker(place.pos, { icon }).bindTooltip(t('map.opt', { name: place.name }), { permanent: true, interactive: true, direction: 'right', offset: [14, 0], className: 'map-label opt' })
-        .on('click', () => { setPlaying(false); setPicked(null); map.current.setView(place.pos, 13); openPlace(option.place); }).addTo(layer.current);
-      all.push([...place.pos]);
-    });
-
+    // 先定镜头，再照这个镜头决定标签朝哪边，最后画标记
+    for (const key of labelKeys) all.push([...places[key].pos]);
     let cameraKey = `${day.date}:all`;
     let bounds = all;
     let maxZoom = day.segments.some(seg => seg.leg?.mode === 'flight') ? 4 : 15;
-    let padding: [number, number] = [44, 44];
 
     if (picked !== null && chosen) {
       if (isFlightActive) {
@@ -481,20 +474,71 @@ export function ItineraryTab({
       }
     }
 
-    if (cameraKey !== lastCameraKey.current) {
-      const animate = lastCameraKey.current.startsWith(`${day.date}:`);
-      lastCameraKey.current = cameraKey;
-      const single = bounds.length > 0 && bounds.every(pt => pt[0] === bounds[0][0] && pt[1] === bounds[0][1]);
+    const sideOf: Record<string, keyof typeof sideOffset> = {};
+    const size = { w: mapWidth, h: holder.current?.clientHeight || 0 };
+    if (bounds.length && size.w && size.h) {
+      const flat = (pos: readonly [number, number]) => { const p = map.current.project([...pos], 0); return { x: p.x, y: p.y }; };
+      const labels = labelKeys.map(key => ({ ...flat(places[key].pos), w: labelWidth(holder.current!, labelText(key), labelMax) }));
+      // 角上的缩放按钮、提示和底图署名：标签不压它们
+      const avoid = [{ l: 0, r: 52, t: 0, b: 80 }, { l: size.w - 230, r: size.w, t: 0, b: 32 }, { l: size.w - 160, r: size.w, t: size.h - 20, b: size.h }];
+      const inside = new Set(bounds.map(p => p.join()));
+      const single = bounds.every(pt => pt[0] === bounds[0][0] && pt[1] === bounds[0][1]);
+      let zoom: number, center: { x: number; y: number }, sides: string[];
       if (single) {
-        const z = picked !== null ? 15 : 11;
-        if (animate) map.current.flyTo(bounds[0], z, { duration: 0.75 });
-        else map.current.setView(bounds[0], z);
-      } else if (bounds.length) {
-        if (animate) map.current.flyToBounds(bounds, { padding, maxZoom, duration: 0.8 });
-        else map.current.fitBounds(bounds, { padding, maxZoom });
+        zoom = picked !== null ? 15 : 11;
+        center = flat(bounds[0]);
+        sides = labelSides(labels.map(p => ({ x: (p.x - center.x) * 2 ** zoom + size.w / 2, y: (p.y - center.y) * 2 ** zoom + size.h / 2, w: p.w })), size, avoid);
+      } else {
+        // 留白只照顾镜头里要看的那几个标签，镜头外的不算
+        const shown = labelKeys.map((key, i) => ({ key, ...labels[i] })).filter(p => inside.has(places[p.key].pos.join()));
+        const fit = fitMap({ world: bounds.map(flat), labels: shown, size, maxZoom, avoid })!;
+        ({ zoom, center } = fit);
+        sides = labelSides(labels.map(p => ({ x: (p.x - center.x) * 2 ** zoom + size.w / 2, y: (p.y - center.y) * 2 ** zoom + size.h / 2, w: p.w })), size, avoid);
+        shown.forEach((p, i) => { sides[labelKeys.indexOf(p.key)] = fit.sides[i]; });
+      }
+      labelKeys.forEach((key, i) => { sideOf[key] = sides[i] as keyof typeof sideOffset; });
+
+      const at = `${cameraKey}@${size.w}`;
+      if (at !== lastCameraKey.current) {
+        const last = lastCameraKey.current;
+        const animate = last.startsWith(`${day.date}:`) && last.endsWith(`@${size.w}`);
+        lastCameraKey.current = at;
+        const target = map.current.unproject([center.x, center.y], 0);
+        if (animate) map.current.flyTo(target, zoom, { duration: 0.75 });
+        else map.current.setView(target, zoom, { animate: false });
       }
     }
-  }, [day, picked, mapState, places, routes]);
+
+    const focus = chosen ? [chosen.leg?.from ?? chosen.place, chosen.leg?.to] : [];
+    const flightEndpoints = isFlightActive && chosen?.leg ? [chosen.leg.from, chosen.leg.to] : [];
+    seen.forEach((key, order) => {
+      const place = places[key];
+      const icon = L.divIcon({
+        className: '', iconSize: [28, 28], iconAnchor: [14, 14],
+        html: `<span class="map-pin${focus.includes(key) ? ' on' : ''}">${order + 1}</span>`,
+      });
+      const marker = L.marker(place.pos, { icon, zIndexOffset: focus.includes(key) ? 500 : 0, title: t('place.openTitle', { name: place.name }) });
+      if (!isFlightActive || flightEndpoints.includes(key)) {
+        marker.bindTooltip(plain(place.name), {
+          permanent: true,
+          interactive: true,
+          direction: sideOf[key] || 'right',
+          offset: sideOffset[sideOf[key] || 'right'],
+          className: 'map-label',
+        });
+      }
+      marker.on('click', () => openPlace(key));
+      marker.addTo(layer.current);
+    });
+
+    (day.options ?? []).forEach(option => {
+      const place = places[option.place];
+      if (!place || seen.includes(option.place)) return;
+      const icon = L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: `<span class="map-pin opt">${t('map.optPin')}</span>` });
+      L.marker(place.pos, { icon }).bindTooltip(plain(t('map.opt', { name: place.name })), { permanent: true, interactive: true, direction: sideOf[option.place] || 'right', offset: sideOffset[sideOf[option.place] || 'right'], className: 'map-label opt' })
+        .on('click', () => { setPlaying(false); setPicked(null); map.current.setView(place.pos, 13); openPlace(option.place); }).addTo(layer.current);
+    });
+  }, [day, picked, mapState, places, routes, mapWidth]);
 
   useEffect(() => {
     const L = (window as any).L;
@@ -671,7 +715,7 @@ export function ItineraryTab({
             <MapPin size={17} className="place-ico" />
             <div className="place-title">
               <h3 translate="no">{place.name}</h3>
-              {place.address && <span className="place-addr" translate="no">{place.address}</span>}
+              <span className="place-addr"><AddressLink place={place} fallback={t('place.openMap')} /></span>
             </div>
             <button type="button" className="icon-btn" onClick={() => setPlaceKey(null)} aria-label={t('place.close')}>
               <X size={17} />
@@ -688,7 +732,7 @@ export function ItineraryTab({
               <Navigation size={13} /> {t('place.nav')}
             </a>
             {place.phone && (
-              <a className="place-link" href={`tel:${place.phone.replace(/[^+\d]/g, '')}`}>
+              <a className="place-link" href={`tel:${place.phone.replace(/[^+\d]/g, '')}`} target="_top">
                 <Phone size={13} /> <span translate="no">{place.phone}</span>
               </a>
             )}
@@ -697,19 +741,17 @@ export function ItineraryTab({
             </button>
           </div>
 
-          {place.note && <p className="place-note">{place.note}</p>}
-          {placeOption && <p className="place-note">{t('map.opt', { name: placeOption.note })}</p>}
+          {place.note && <p className="place-note"><Linked text={place.note} /></p>}
+          {placeOption && <p className="place-note"><Linked text={t('map.opt', { name: placeOption.note })} /></p>}
 
           {placeSegments.length > 0 && (
             <div className="place-block">
               <div className="place-block-title">{t('place.today', { date: day.date })}</div>
               <ul className="place-segs">
                 {placeSegments.map(({ seg, order }) => (
-                  <li key={order}>
-                    <button type="button" onClick={() => pick(order)}>
-                      <b>{seg.start}–{seg.end}</b>
-                      <span>{seg.label}{seg.note ? <small>{seg.note}</small> : null}</span>
-                    </button>
+                  <li key={order} onClick={unlessLink(() => pick(order))}>
+                    <button type="button" aria-label={`${seg.start}–${seg.end} ${seg.label}`}>{seg.start}–{seg.end}</button>
+                    <span><Linked text={seg.label} />{seg.note ? <small><Linked text={seg.note} /></small> : null}</span>
                   </li>
                 ))}
               </ul>
@@ -732,12 +774,12 @@ export function ItineraryTab({
                         <a href={b.url} target="_blank" rel="noreferrer" translate="no">{b.title} <ExternalLink size={11} /></a>
                       ) : <span translate="no">{b.title}</span>}
                     </div>
-                    {b.subtitle && <div className="pb-sub">{b.subtitle}</div>}
+                    {b.subtitle && <div className="pb-sub"><Linked text={b.subtitle} /></div>}
                     {(b.confirmation || b.price || b.cancelDeadline) && (
                       <dl className="pb-facts">
                         {b.confirmation && <><dt>{t('place.conf')}</dt><dd translate="no">{b.confirmation}</dd></>}
                         {b.price && <><dt>{t('place.price')}</dt><dd>{b.price}</dd></>}
-                        {b.cancelDeadline && <><dt>{t('place.cancel')}</dt><dd>{b.cancelDeadline}</dd></>}
+                        {b.cancelDeadline && <><dt>{t('place.cancel')}</dt><dd><Linked text={b.cancelDeadline} /></dd></>}
                       </dl>
                     )}
                     {passes.length > 0 && (
@@ -752,7 +794,7 @@ export function ItineraryTab({
                         </div>
                       </div>
                     )}
-                    <p className="pb-notes">{b.notes}</p>
+                    <p className="pb-notes"><Linked text={b.notes} /></p>
                   </article>
                 );
               })}
@@ -774,11 +816,9 @@ export function ItineraryTab({
             const p = places[option.place];
             if (!p) return null;
             return (
-              <li key={option.place}>
-                <button type="button" onClick={() => { setPlaying(false); setPicked(null); map.current?.setView(p.pos, 13); openPlace(option.place); }}>
-                  <span className="map-pin opt">{t('map.optPin')}</span>
-                  <span><b>{p.name}</b>{option.note}</span>
-                </button>
+              <li key={option.place} onClick={unlessLink(() => { setPlaying(false); setPicked(null); map.current?.setView(p.pos, 13); openPlace(option.place); })}>
+                <button type="button" className="map-pin opt" aria-label={t('place.openTitle', { name: p.name })}>{t('map.optPin')}</button>
+                <span><b>{p.name}</b><Linked text={option.note} /></span>
               </li>
             );
           })}
@@ -795,22 +835,22 @@ export function ItineraryTab({
             const destination = seg.leg && seg.leg.mode !== 'flight' ? places[seg.leg.to] : undefined;
             return (
               <li key={order} className={picked === order ? 'on' : undefined}>
-                <button type="button" className="v-row" onClick={() => pick(order)}>
-                  <div className="v-time">
+                <div className="v-row" onClick={unlessLink(() => pick(order))}>
+                  <button type="button" className="v-time" aria-pressed={picked === order} aria-label={`${seg.start} ${seg.label}`}>
                     <b>{seg.start}</b>
                     <small>{formatMinutes(segLength(seg))}</small>
-                  </div>
+                  </button>
                   <div className="v-rail" aria-hidden="true">
                     <span className={`v-dot ${seg.kind}`} />
                   </div>
                   <div className="v-body">
                     <div className="v-title-row">
-                      <strong translate="no">{seg.label}</strong>
+                      <strong translate="no"><Linked text={seg.label} /></strong>
                       <span className={`v-kind ${seg.kind}`}>{seg.leg ? modeLabel(seg.leg.mode) : kindName(seg.kind)}</span>
                     </div>
-                    {seg.note && <p className="desc" translate="no">{seg.note}</p>}
+                    {seg.note && <p className="desc" translate="no"><Linked text={seg.note} /></p>}
                   </div>
-                </button>
+                </div>
                 {destination && (
                   <a
                     className="place-link v-nav"
@@ -826,7 +866,7 @@ export function ItineraryTab({
             );
           })}
         </ol>
-        {day.tip && <p className="map-tip">{day.tip}</p>}
+        {day.tip && <p className="map-tip"><Linked text={day.tip} /></p>}
       </section>
     </div>
   );
