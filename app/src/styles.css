@@ -603,6 +603,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .person-here-dot { width: 10px; height: 10px; margin-top: -2px; border: 2px solid var(--bg); border-radius: 50%; background: var(--pink); box-shadow: 0 0 0 5px rgba(224, 69, 123, 0.24); }
 @keyframes personPulse { 0% { transform: scale(0.65); opacity: 0.9; } 100% { transform: scale(1.6); opacity: 0; } }
 @keyframes personBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .person-pulse, .person-here-arrow { animation: none; }
+}
 
 @media screen and (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) .map-stage .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.88) contrast(0.9) saturate(0.68); }

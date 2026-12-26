@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const real = p => { try { return realpathSync(p); } catch { return path.resolve(p); } };
+const real = p => { try { return realpathSync.native(p); } catch { return path.resolve(p); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const PAGE = '行程';
 const DEFAULT_PORT = 4380;
