@@ -2,8 +2,9 @@
 // 给 trip.json 里开车 / 步行 / 接驳的路段查真实道路折线，写进 routes.json（键名「起点-终点」，已有的不重查）。
 // 数据来自 OpenStreetMap 的公共 OSRM 演示服务（routing.openstreetmap.de），只适合个人少量使用；查不到的路段地图上画直线。
 // 用法：node scripts/routes.mjs <项目目录> [--force]
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { renameRetry } from './portable.mjs';
 
 const dir = path.resolve(process.argv.find((a, i) => i > 1 && !a.startsWith('--')) || process.cwd());
 const force = process.argv.includes('--force');
@@ -40,5 +41,5 @@ for (const [key, leg] of legs) {
   await new Promise(r => setTimeout(r, 1100)); // 公共服务限速：每秒不超过 1 次
 }
 await writeFile(`${routesFile}.tmp`, `${JSON.stringify(routes)}\n`);
-await rename(`${routesFile}.tmp`, routesFile);
+await renameRetry(`${routesFile}.tmp`, routesFile);
 console.log(`已写 ${routesFile}：新查 ${ok} 段${failed ? `，${failed} 段没查到` : ''}。再跑 build.mjs 生效。`);
