@@ -63,12 +63,13 @@ export function PrintAll({ trip, checked }: { trip: TripData; checked: Record<st
           )}
           {b.notes && <p><Linked text={b.notes} /></p>}
           {b.url && <div className="pa-muted pa-url">{b.url}</div>}
-          {(b.passes ?? []).some(p => (p.kind === 'qr' && (p.value || p.src)) || ((p.kind === 'image' || p.kind === 'barcode') && p.src)) && (
+          {(b.passes ?? []).some(p => (p.kind === 'qr' && (p.value || p.src)) || (p.kind === 'image' && p.src) || (p.kind === 'barcode' && (p.src || p.value))) && (
             <div className="pa-passes">
               {(b.passes ?? []).map((p, i) => (
                 <figure key={i}>
                   {p.kind === 'qr' && p.value && !p.src && <QrSvg value={p.value} size={150} />}
                   {(p.kind === 'qr' || p.kind === 'image' || p.kind === 'barcode') && p.src && <img src={p.src} alt="" />}
+                  {p.kind === 'barcode' && !p.src && p.value && <div className="pa-code">{p.value}</div>}
                   <figcaption>{p.label}{p.meta ? ` · ${p.meta}` : ''}</figcaption>
                 </figure>
               ))}

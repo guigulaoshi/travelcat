@@ -2,7 +2,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp as mkdtempRaw, readFile, writeFile, cp, rm } from 'node:fs/promises';
+import { mkdtemp as mkdtempRaw, mkdir, readFile, writeFile, cp, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -43,6 +43,21 @@ test('预订的 startDate 不在行程那几天里：给提醒，不算错', () 
   const { errors, warnings } = validateTrip(trip, { projectDir: path.join(root, 'example') });
   assert.deepEqual(errors, []);
   assert.ok(warnings.some(w => w.startsWith('$.bookings[0].startDate') && w.includes('行程外的预订')), warnings.join('\n'));
+});
+
+test('CatBox 对话目录里新建：不放示例、不生成页面；写好真实行程才生成', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'trip-chat-'));
+  await mkdir(path.join(dir, '.catbox'), { recursive: true });
+  await writeFile(path.join(dir, '.catbox', 'chat.json'), JSON.stringify({ id: 'demo', template: 'trip-planner' }));
+  const env = { ...process.env, CATBOX_API: 'http://127.0.0.1:9' };
+  const run = script => execFileSync(process.execPath, [path.join(root, 'scripts', script), dir], { stdio: 'pipe', env }).toString();
+  const page = path.join(dir, '.catbox', 'tabs', 'itinerary', 'index.html');
+  assert.match(run('new-trip.mjs'), /不放示例行程/);
+  assert.equal(existsSync(path.join(dir, 'trip.json')), false);
+  assert.equal(existsSync(page), false);
+  await writeFile(path.join(dir, 'trip.json'), JSON.stringify({ ...example, id: 'seaside', title: '海边两日' }));
+  run('new-trip.mjs');   // 已有 trip.json：不覆盖，照常生成
+  assert.match(await readFile(page, 'utf8'), /<title>海边两日<\/title>/);
 });
 
 test('new-trip 生成可打开的静态页，build 遇到错误不生成', async () => {

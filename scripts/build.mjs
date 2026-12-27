@@ -29,7 +29,7 @@ if (!(await exists(path.join(appDist, 'index.html')))) {
 
 const tripFile = path.join(projectDir, 'trip.json');
 if (!(await exists(tripFile))) {
-  console.error(`找不到 ${tripFile}。先建一个：node ${path.join(here, 'new-trip.mjs')} "${projectDir}"`);
+  console.error(`找不到 ${tripFile}。先建一个：node "${path.join(here, 'new-trip.mjs')}" "${projectDir}"`);
   process.exit(1);
 }
 

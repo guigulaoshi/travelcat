@@ -17,8 +17,20 @@ const PAGE = '行程';
 const DEFAULT_PORT = 4380;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.pdf': 'application/pdf', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 
-// 后台跑的那一半：只读地把 site/dist 发出来（预览栏不开 file://，OpenStreetMap 底图也要求带来源，所以要 http）
-async function serve(root, port) {
+// 只发生成好的页面目录，绝不把旅行目录本身当静态根
+function pageRoot(dir) {
+  const nextRoot = real(path.join(dir, '.catbox', 'tabs', 'itinerary'));
+  const legacyRoot = real(path.join(dir, 'site', 'dist'));
+  // 直接给发布目录（里面没有旅行目录的东西）也认
+  const published = !['.catbox', 'site'].some(n => existsSync(path.join(dir, n)));
+  const root = existsSync(path.join(nextRoot, 'index.html')) ? nextRoot : published ? real(dir) : legacyRoot;
+  if (!existsSync(path.join(root, 'index.html'))) throw new Error(`还没有 ${path.join(nextRoot, 'index.html')}：先按技能「工作流程」第 1 步生成，再跑这条命令`);
+  return root;
+}
+
+// 后台跑的那一半：只读地把页面目录发出来（预览栏不开 file://，OpenStreetMap 底图也要求带来源，所以要 http）
+async function serve(dir, port) {
+  const root = pageRoot(dir);
   const { createServer } = await import('node:http');
   const { readFile } = await import('node:fs/promises');
   createServer(async (req, res) => {
@@ -49,30 +61,28 @@ export const inWorkBuddy = (env = process.env) => env.CODEBUDDY_BROKERED_FS_HOOK
 // 服务活着不算数，页面要真能拿到（上面那种读不到文件的，健康检查照样回 200）
 const pageOk = async url => { try { return (await fetch(url, { signal: AbortSignal.timeout(3000) })).ok; } catch { return false; } };
 
-async function start(root, port) {
+async function start(dir, root, port) {
   const log = path.join(os.tmpdir(), `trip-planner-${port}.log`);
   const out = openSync(log, 'a');
-  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--serve', root, '--port', String(port)], { detached: true, windowsHide: true, stdio: ['ignore', out, out] });
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--serve', dir, '--port', String(port)], { detached: true, windowsHide: true, stdio: ['ignore', out, out] });
   child.unref();
   for (let i = 0; i < 50; i++) {
     await sleep(200);
     const h = await probe(port);
     if (h !== 'free' && h.ok) return { pid: child.pid, log };
   }
+  child.kill(); // 一直没起好的不留在后台
   throw new Error(`「${PAGE}」页的本机服务没起来，看日志：${log}`);
 }
 
 export async function ensurePage(dir, { port = DEFAULT_PORT, tries = 10 } = {}) {
-  const nextRoot = real(path.join(dir, '.catbox', 'tabs', 'itinerary'));
-  const legacyRoot = real(path.join(dir, 'site', 'dist'));
-  const root = existsSync(path.join(nextRoot, 'index.html')) ? nextRoot : legacyRoot;
-  if (!existsSync(path.join(root, 'index.html'))) throw new Error(`还没有 ${path.join(nextRoot, 'index.html')}：先按技能「工作流程」第 1 步生成，再跑这条命令`);
+  const root = pageRoot(dir), travel = path.resolve(dir);
   for (let p = port; p < port + tries; p++) {
     const h = await probe(p);
     const url = `http://127.0.0.1:${p}`;
     if (h === 'free') {
-      if (inWorkBuddy()) return { url, port: p, started: false, foreground: `node "${fileURLToPath(import.meta.url)}" --serve "${root}" --port ${p}` };
-      return { url, port: p, started: true, ...(await start(root, p)) };
+      if (inWorkBuddy()) return { url, port: p, started: false, foreground: `node "${fileURLToPath(import.meta.url)}" --serve "${travel}" --port ${p}` };
+      return { url, port: p, started: true, ...(await start(travel, root, p)) };
     }
     if (h.ok && h.mode === 'static' && real(h.dir) === root && await pageOk(url)) return { url, port: p, started: false };
   }
@@ -98,7 +108,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const flag = n => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
   const json = args.includes('--json') && args.splice(args.indexOf('--json'), 1);
   const serveDir = flag('--serve');
-  if (serveDir) { await serve(serveDir, Number(flag('--port') || DEFAULT_PORT)); }
+  if (serveDir) { await serve(serveDir, Number(flag('--port') || DEFAULT_PORT)).catch(e => { console.error(e.message); process.exit(1); }); }
   else {
     const port = Number(flag('--port') || DEFAULT_PORT);
     const dir = args[0];
