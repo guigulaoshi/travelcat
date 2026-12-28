@@ -843,7 +843,7 @@ export function ItineraryTab({
             const destination = seg.leg && seg.leg.mode !== 'flight' ? places[seg.leg.to] : undefined;
             const segmentBookings = seg.bookingId
               ? bookings.filter(b => b.id === seg.bookingId)
-              : dayBookings.filter(b => seg.place && b.places?.includes(seg.place) && b.passes?.length);
+              : dayBookings.filter(b => seg.place && b.places?.includes(seg.place) && (b.passes?.length || b.confirmation?.trim()));
             return (
               <li key={order} className={picked === order ? 'on' : undefined}>
                 <div className="v-row" onClick={unlessLink(() => pick(order))}>
@@ -864,7 +864,8 @@ export function ItineraryTab({
                 </div>
                 {segmentBookings.map(booking => {
                   const passes = (booking.passes ?? []).filter(pass => !seg.passLabels || seg.passLabels.includes(pass.label));
-                  if (!passes.length && !booking.confirmation) return null;
+                  const confirmation = booking.confirmation?.trim();
+                  if (!passes.length && !confirmation) return null;
                   return (
                     <div key={booking.id} className="v-passes">
                       {passes.map((pass, start) => (
@@ -879,7 +880,7 @@ export function ItineraryTab({
                           <span translate="no">{pass.label}</span>
                         </button>
                       ))}
-                      {!passes.length && <code translate="no">{booking.confirmation}</code>}
+                      {!passes.length && <code translate="no">{confirmation}</code>}
                     </div>
                   );
                 })}

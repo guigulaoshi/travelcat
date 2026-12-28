@@ -111,26 +111,44 @@ export function App() {
   useLayoutEffect(() => {
     if (!tripId) return;
     const y = readView(tripId).y || 0;
-    let restored = false;
+    let restored = false, saveRaf = 0, restoreRaf = 0, tries = 0;
+    // 外壳把 iframe 设为 display:none 时，Chromium 会立刻把 scrollY 归零但 innerHeight 仍留着旧值，必须同步看 frameElement 高度
+    const hiddenFrame = () => {
+      try { return !!window.frameElement && window.frameElement.getBoundingClientRect().height === 0; } catch { return false; }
+    };
     // 换了页签、自己滑过，就不再往回滚
-    const settle = () => { restored = true; };
+    const settle = () => { restored = true; if (restoreRaf) { cancelAnimationFrame(restoreRaf); restoreRaf = 0; } };
     const restore = () => {
-      if (restored || !window.innerHeight) return;
+      if (restored || !window.innerHeight || hiddenFrame()) return;
       if (!y) { restored = true; return; }
       window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
-      if (Math.abs(window.scrollY - y) <= 2 || document.documentElement.scrollHeight > window.innerHeight) {
+      if (Math.abs(window.scrollY - y) <= 2) {
         restored = true;
+        return;
+      }
+      if (!restoreRaf && tries++ < 20) {
+        restoreRaf = requestAnimationFrame(() => { restoreRaf = 0; restore(); });
       }
     };
-    const save = () => { if (restored && window.innerHeight) saveView(tripId, { y: Math.round(window.scrollY) }); };
+    const save = () => {
+      if (!restored || !window.innerHeight || hiddenFrame() || saveRaf) return;
+      saveRaf = requestAnimationFrame(() => {
+        saveRaf = 0;
+        if (restored && window.innerHeight && document.documentElement.clientHeight && !hiddenFrame()) {
+          saveView(tripId, { y: Math.round(window.scrollY) });
+        }
+      });
+    };
     restore();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(restore) : null;
     ro?.observe(document.documentElement);
+    if (document.body) ro?.observe(document.body);
     window.addEventListener('resize', restore);
+    document.addEventListener('visibilitychange', restore);
     window.addEventListener('scroll', save, { passive: true });
     const byHand = ['wheel', 'touchmove', 'pointerdown', 'keydown', 'hashchange'];
     for (const n of byHand) window.addEventListener(n, settle, { passive: true });
-    return () => { for (const n of byHand) window.removeEventListener(n, settle); ro?.disconnect(); window.removeEventListener('resize', restore); window.removeEventListener('scroll', save); };
+    return () => { if (saveRaf) cancelAnimationFrame(saveRaf); if (restoreRaf) cancelAnimationFrame(restoreRaf); for (const n of byHand) window.removeEventListener(n, settle); ro?.disconnect(); window.removeEventListener('resize', restore); document.removeEventListener('visibilitychange', restore); window.removeEventListener('scroll', save); };
   }, [tripId]);
 
   const showTabInUrl = (next: TabKey) => {

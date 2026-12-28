@@ -166,3 +166,16 @@ test('没记住看哪天时：旅行期间打开今天（本机日期），出�
   assert.equal(defaultDay(trip, new Date(2030, 11, 29)), 0);
   assert.equal(defaultDay(trip, new Date(2031, 0, 2)), 0);
 });
+
+test('缺 id 或空 id 的预订不会被段里的空 bookingId / passLabels 误匹配', () => {
+  const bad = structuredClone(example);
+  bad.bookings.push({ date: '10/10', title: '无编号', category: 'stay', status: 'booked', statusLabel: '已订', notes: '', passes: [{ label: '假票', kind: 'qr', value: 'x' }] });
+  bad.days[0].segments[0].passLabels = ['假票'];
+  const errs1 = validateTrip(bad).errors.join('\n');
+  assert.ok(errs1.includes('$.days[0].segments[0].passLabels'), errs1);
+  const bad2 = structuredClone(example);
+  bad2.bookings.push({ id: '', date: '10/10', title: '空编号', category: 'stay', status: 'booked', statusLabel: '已订', notes: '' });
+  bad2.days[0].segments[0].bookingId = '';
+  const errs2 = validateTrip(bad2).errors.join('\n');
+  assert.ok(errs2.includes('$.days[0].segments[0].bookingId'), errs2);
+});

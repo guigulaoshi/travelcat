@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { openBrowser } = await import(new URL('../../../platform/test/_browser.mjs', import.meta.url)).catch(() => ({}));
+import { openBrowser } from './_browser.mjs';
 const browser = openBrowser ? await openBrowser() : null;
 
 test('行程页：读行程和地图时转圈，读失败给一句话不露原始错误', { skip: !browser && '没有无头浏览器' }, async () => {

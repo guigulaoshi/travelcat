@@ -2,7 +2,7 @@
 
 Please report security problems privately: open the **Security** tab of this repository and choose **Report a vulnerability**. Don't open a public issue for them. Only the latest version gets fixes.
 
-TravelCat builds a static itinerary page from a `trip.json` and serves it on `127.0.0.1` while you plan. It looks up driving routes on OpenStreetMap's public routing demo loads map tiles from OpenStreetMap, and fetches weather from Open-Meteo; only stop coordinates are sent, nothing else leaves your computer. Booking passes and confirmation numbers stay in your own trip folder.
+TravelCat builds a static itinerary page from a `trip.json` and serves it on `127.0.0.1` while you plan. It looks up driving routes on OpenStreetMap's public routing demo, loads map tiles from OpenStreetMap, and fetches weather from Open-Meteo; only stop coordinates are sent, nothing else leaves your computer. Booking passes and confirmation numbers stay in your own trip folder.
 
 When you run TravelCat inside CatBox, CatBox's own [security notes](https://github.com/guigulaoshi/catbox/blob/main/SECURITY.md) apply too: installing a template means trusting its code, and agents act without asking unless you switch that on.
 

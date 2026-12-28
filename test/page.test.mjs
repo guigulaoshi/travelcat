@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { openBrowser } = await import(new URL('../../../platform/test/_browser.mjs', import.meta.url)).catch(() => ({}));
+import { openBrowser } from './_browser.mjs';
 const browser = openBrowser ? await openBrowser() : null;
 const skip = !browser && '没有无头浏览器';
 const dir = await mkdtemp(path.join(tmpdir(), 'trip-page-'));
@@ -66,7 +66,16 @@ const open = async (opts = {}, now = new Date('2029-01-01T12:00:00')) => {
 };
 const dayShown = f => f.locator('.day-date-label').textContent();
 
-test('逐日时间轴直接打开指定凭证，同地点活动显示当日凭证', { skip }, async () => {
+test('逐日时间轴直接打开指定凭证，同地点活动显示当日凭证或无二维码确认号', { skip }, async () => {
+  const confPlace = 'sample-dinner';
+  const prevSegs = trip.days[0].segments.length, prevBookings = trip.bookings.length;
+  trip.places[confPlace] = { name: 'Sample dinner', pos: [35.01, 135.01] };
+  trip.days[0].segments.push({ start: '22:00', end: '23:00', label: 'Sample dinner', kind: 'act', place: confPlace });
+  trip.bookings.push(
+    { id: 'conf-only', category: 'dining', date: first, startDate: first, title: 'Conf only dinner', status: 'booked', statusLabel: '已订', notes: '', places: [confPlace], confirmation: ' CONF-9876 ' },
+    { id: 'blank-conf', category: 'dining', date: first, startDate: first, title: 'Blank conf dinner', status: 'booked', statusLabel: '已订', notes: '', places: [confPlace], confirmation: '   ' },
+  );
+  await build();
   const { ctx, page } = await open();
   try {
     await page.goto(base + '/?lang=en');
@@ -75,13 +84,21 @@ test('逐日时间轴直接打开指定凭证，同地点活动显示当日凭�
     await buttons(rows.first()).first().waitFor();
     assert.deepEqual(await buttons(rows.first()).allTextContents(), ['Parking']);
     assert.deepEqual(await buttons(rows.nth(1)).allTextContents(), ['Parking', 'Admission', 'Skating']);
+    const confRow = rows.filter({ hasText: 'Sample dinner' });
+    assert.equal(await confRow.locator('.v-pass').count(), 0);
+    assert.deepEqual(await confRow.locator('.v-passes code').allTextContents(), ['CONF-9876']);
     await rows.nth(1).getByRole('button', { name: /Skating/ }).click();
     await page.getByRole('dialog').waitFor();
     assert.match(await page.getByRole('dialog').innerText(), /Skating/);
     await page.keyboard.press('Escape');
     await page.locator('.cal-btn').nth(1).click();
     assert.equal(await page.locator('.v-pass').filter({ hasText: /Parking|Admission|Skating/ }).count(), 0);
+    assert.equal(await page.locator('.v-passes code').filter({ hasText: 'CONF-9876' }).count(), 0);
   } finally {
+    delete trip.places[confPlace];
+    trip.days[0].segments.length = prevSegs;
+    trip.bookings.length = prevBookings;
+    await build();
     await ctx.close();
   }
 });
