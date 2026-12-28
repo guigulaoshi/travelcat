@@ -417,6 +417,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .day-bound.start::before { background: var(--accent); }
 .day-bound.end::before { background: var(--purple); }
 
+
 /* 24h 时间滑块（去外框、去胶囊气泡） */
 .slider-section { padding: 14px 0; }
 .day-slider-wrap { position: relative; padding-top: 24px; }
@@ -776,6 +777,10 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
   margin: 0 4px 6px 94px;
   min-height: 32px;
 }
+.v-passes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 4px 8px 94px; }
+.v-pass { min-height: 36px; max-width: 100%; white-space: nowrap; }
+.v-pass span { overflow: hidden; text-overflow: ellipsis; }
+.v-pass svg { flex: none; }
 .v-row:hover { background: var(--tint); }
 .v-timeline li.on .v-row { background: color-mix(in srgb, var(--pink) 11%, transparent); }
 .v-time {

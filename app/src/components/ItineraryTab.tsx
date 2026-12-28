@@ -1,6 +1,7 @@
+import { resolveBookingSpan } from '../booking-dates';
 import { getLang, t, type Key } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
-import { Play, Pause, Compass, X, Navigation, Phone, ExternalLink, MapPin } from 'lucide-react';
+import { Play, Pause, Compass, X, Navigation, Phone, ExternalLink, MapPin, Ticket } from 'lucide-react';
 import type { BookingItem, Kind, Mode, PassAttachment, Place, RouteTable, Segment, TripDay, WeatherData } from '../types';
 import { WeatherBar, WeatherMini } from './Weather';
 import { PassModal, PassThumb } from './QrPassModal';
@@ -297,6 +298,12 @@ export function ItineraryTab({
   };
 
   const dayDates = days.map(d => d.date);
+  const currentDay = dayDates.indexOf(day.date);
+  const dayBookings = bookings.filter(booking => {
+    const span = resolveBookingSpan(booking, dayDates);
+    return span && span[0] <= currentDay && currentDay <= span[1];
+  });
+
   const bookingCoversDay = (b: BookingItem, date: string) => {
     const s = b.startDate ? dayDates.indexOf(b.startDate) : -1;
     const e = b.endDate ? dayDates.indexOf(b.endDate) : s;
@@ -635,6 +642,7 @@ export function ItineraryTab({
         </div>
       </section>
 
+
       {/* 2. 紧凑 24h 时间滑块 */}
       <section className="section-block slider-section">
         <div className="day-slider-wrap">
@@ -833,6 +841,9 @@ export function ItineraryTab({
         <ol className="v-timeline">
           {day.segments.map((seg, order) => {
             const destination = seg.leg && seg.leg.mode !== 'flight' ? places[seg.leg.to] : undefined;
+            const segmentBookings = seg.bookingId
+              ? bookings.filter(b => b.id === seg.bookingId)
+              : dayBookings.filter(b => seg.place && b.places?.includes(seg.place) && b.passes?.length);
             return (
               <li key={order} className={picked === order ? 'on' : undefined}>
                 <div className="v-row" onClick={unlessLink(() => pick(order))}>
@@ -851,6 +862,27 @@ export function ItineraryTab({
                     {seg.note && <p className="desc" translate="no"><Linked text={seg.note} /></p>}
                   </div>
                 </div>
+                {segmentBookings.map(booking => {
+                  const passes = (booking.passes ?? []).filter(pass => !seg.passLabels || seg.passLabels.includes(pass.label));
+                  if (!passes.length && !booking.confirmation) return null;
+                  return (
+                    <div key={booking.id} className="v-passes">
+                      {passes.map((pass, start) => (
+                        <button
+                          key={start}
+                          type="button"
+                          className="chip-btn v-pass"
+                          aria-label={t('qr.show', { label: pass.label })}
+                          onClick={() => setActivePass({ booking, passes, start })}
+                        >
+                          <Ticket size={15} aria-hidden="true" />
+                          <span translate="no">{pass.label}</span>
+                        </button>
+                      ))}
+                      {!passes.length && <code translate="no">{booking.confirmation}</code>}
+                    </div>
+                  );
+                })}
                 {destination && (
                   <a
                     className="place-link v-nav"

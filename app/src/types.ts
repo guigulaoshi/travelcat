@@ -27,6 +27,8 @@ export interface Segment {
   note?: string;
   place?: string;
   leg?: Leg;
+  bookingId?: string;
+  passLabels?: string[];
 }
 
 export interface TzShift {

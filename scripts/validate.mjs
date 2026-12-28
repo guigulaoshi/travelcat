@@ -61,6 +61,7 @@ export function validateTrip(trip, { projectDir = '' } = {}) {
   }
   const placeRef = (id, p) => { if (typeof id !== 'string' || !places[id]) err(p, `地点「${id}」不在 places 里`); };
 
+  const bookingsById = new Map((Array.isArray(trip.bookings) ? trip.bookings : []).filter(isObj).map(b => [b.id, b]));
   const days = arr(trip, 'days', '$');
   if (!days.length) err('$.days', '至少要有一天');
   const seenDates = new Set();
@@ -98,6 +99,14 @@ export function validateTrip(trip, { projectDir = '' } = {}) {
       oneOf(s, 'kind', KINDS, q);
       str(s, 'label', q);
       str(s, 'note', q, false);
+      const booking = bookingsById.get(s.bookingId);
+      if (s.bookingId !== undefined && !booking) err(`${q}.bookingId`, '找不到对应预订');
+      if (s.passLabels !== undefined && !booking) err(`${q}.passLabels`, '指定凭证时须关联预订');
+      arr(s, 'passLabels', q, false).forEach((label, k) => {
+        if (typeof label !== 'string' || !Array.isArray(booking?.passes) || !booking.passes.some(pass => pass?.label === label)) {
+          err(`${q}.passLabels[${k}]`, '找不到对应凭证');
+        }
+      });
       if (s.place !== undefined) placeRef(s.place, `${q}.place`);
       if (s.leg !== undefined) {
         if (!isObj(s.leg)) err(`${q}.leg`, '应为 { from, to, mode, route? }');

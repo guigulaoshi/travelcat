@@ -1,3 +1,4 @@
+import { resolveBookingSpan } from '../booking-dates';
 import { t } from '../i18n';
 import { useMemo, useState, type CSSProperties } from 'react';
 import {
@@ -29,26 +30,6 @@ function PassIcon({ kind }: { kind: PassAttachment['kind'] }) {
   if (kind === 'barcode') return <Barcode size={13} />;
   if (kind === 'pdf') return <FileText size={13} />;
   return <ImageIcon size={13} />;
-}
-
-function resolveSpan(item: BookingItem, dayDates: string[]): [number, number] | null {
-  if (item.startDate) {
-    const s = dayDates.indexOf(item.startDate);
-    if (s < 0) return null;
-    const e = item.endDate ? dayDates.indexOf(item.endDate) : s;
-    return [s, e >= s ? e : s];
-  }
-  const matches = item.date.match(/\d{2}\/\d{2}/g);
-  if (!matches || matches.length === 0) return null;
-  const s = dayDates.indexOf(matches[0]);
-  if (s < 0) return null;
-  if (matches.length >= 2 && /[→–-]/.test(item.date)) {
-    const lastIdx = dayDates.indexOf(matches[matches.length - 1]);
-    if (lastIdx > s) {
-      return [s, item.category === 'stay' ? lastIdx - 1 : lastIdx];
-    }
-  }
-  return [s, s];
 }
 
 function packBucketsIntoLane(
@@ -96,7 +77,7 @@ function buildUnifiedLanes(bookings: BookingItem[], dayDates: string[]): {
   const outside: BookingItem[] = [];
 
   for (const item of bookings) {
-    const span = resolveSpan(item, dayDates);
+    const span = resolveBookingSpan(item, dayDates);
     if (!span) { outside.push(item); continue; }
     const [start, end] = span;
     const isMultiDayTrack = item.category === 'stay' || item.category === 'car' || (end > start && item.status !== 'optional');

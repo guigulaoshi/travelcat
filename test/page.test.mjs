@@ -44,6 +44,16 @@ trip.checklist[0].items[0].detail = '打 +1 555-010-0144 确认';
 trip.bookings[0].notes = '电话 +1 555-010-0122，订单号 555-555-0141';
 trip.places[Object.keys(trip.places)[0]].address = '1 Example Rd';
 trip.bookings[0].places = [Object.keys(trip.places)[0]];
+const ticketPlace = 'sample-event';
+trip.places[ticketPlace] = { name: 'Sample event', pos: [35, 135] };
+trip.days[0].segments[0].bookingId = 'daily-ticket';
+trip.days[0].segments[0].passLabels = ['Parking'];
+trip.days[0].segments[1].place = ticketPlace;
+trip.bookings.push({
+  id: 'daily-ticket', category: 'ticket', date: first, startDate: first, title: 'Daily ticket',
+  status: 'booked', statusLabel: '已订', notes: '', places: [ticketPlace],
+  passes: ['Parking', 'Admission', 'Skating'].map(label => ({ label, kind: 'qr', value: label })),
+});
 while (trip.checklist.at(-1).items.length < 40) trip.checklist.at(-1).items.push({ id: `extra-${trip.checklist.at(-1).items.length}`, text: '多一项' });
 await build();
 
@@ -55,6 +65,26 @@ const open = async (opts = {}, now = new Date('2029-01-01T12:00:00')) => {
   return { ctx, page };
 };
 const dayShown = f => f.locator('.day-date-label').textContent();
+
+test('逐日时间轴直接打开指定凭证，同地点活动显示当日凭证', { skip }, async () => {
+  const { ctx, page } = await open();
+  try {
+    await page.goto(base + '/?lang=en');
+    const rows = page.locator('.v-timeline > li');
+    const buttons = row => row.locator('.v-pass span');
+    await buttons(rows.first()).first().waitFor();
+    assert.deepEqual(await buttons(rows.first()).allTextContents(), ['Parking']);
+    assert.deepEqual(await buttons(rows.nth(1)).allTextContents(), ['Parking', 'Admission', 'Skating']);
+    await rows.nth(1).getByRole('button', { name: /Skating/ }).click();
+    await page.getByRole('dialog').waitFor();
+    assert.match(await page.getByRole('dialog').innerText(), /Skating/);
+    await page.keyboard.press('Escape');
+    await page.locator('.cal-btn').nth(1).click();
+    assert.equal(await page.locator('.v-pass').filter({ hasText: /Parking|Admission|Skating/ }).count(), 0);
+  } finally {
+    await ctx.close();
+  }
+});
 
 test('页面被外壳换个网址重新载入：还在原来那天、那个页签、那个滚动位置；勾选还在', { skip }, async () => {
   const { ctx, page } = await open();
