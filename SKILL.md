@@ -58,12 +58,12 @@ description: >
 
 - **顶部摘要**：`id`、`lang`、`title`、`startDate?`（第一天的 `YYYY-MM-DD`，取天气时定年份；不写就按离今天最近的那一年算）、`durationLabel`（如 `9 天 8 晚`）、`dateRange`、`travelers`、`updatedAt`、`budgetHeadline`。
 - **日历**：`calendarDates` 从行程第一天所在周的周日排到最后一天所在周的周六（7 的倍数），不属于行程的日期显示为灰色。
-- **地点**：`places` 是「编号 → `{ name, pos: [纬度, 经度], address?, note?, phone? }`」字典，坐标要查准（地图和路线都靠它）；行程里一律用编号引用。点地图上的地点弹出地点卡（地址、电话、导航、当天在这里的安排与相关预订）；地图支持双指/触控板捏合缩放，普通滚动仍滚页面。
+- **地点**：`places` 是「编号 → `{ name, pos: [纬度, 经度], address?, note?, phone? }`」字典，坐标要查准（地图和路线都靠它）；可核实的地点写完整街道地址，包含门牌号、街道和城市，便于在车载导航手输。行程里一律用编号引用。点地图上的地点弹出地点卡（地址、电话、导航、当天在这里的安排与相关预订）；地图支持双指/触控板捏合缩放，普通滚动仍滚页面。
 - **每天**：`days[]` 每项含 `date`、`weekday`、`shortTag`（日历上的两三个字）、`theme`（`flight` / `highlight` / `city` / `flex`）、`clock`（如「东京时间」）、`departLabel`、`returnLabel`、`title`、`tip`、`segments`、可选 `options`（备选地点 `{ place, note }`）、`tzShift`（当天中途换时区 `{ fromMinute, offsetHours, label }`）与 `weatherPlace`（看哪个地点的天气，默认取当天最后一个不是 `home` 的地点）。
 - **时段**：`segments[]` 按时间顺序首尾相接，每段 `{ start, end, kind, label, note?, place?, leg? }`。`kind`：`act` 活动 / `travel` 路上 / `buffer` 缓冲 / `free` 自由。路上的段写 `leg: { from, to, mode, route? }`，`mode`：`drive` / `walk` / `subway` / `shuttle` / `flight`；`route` 省略时按「起点-终点」去 `routes.json` 找。
 - **联系方式**：地点的 `phone`、`address` 和各处备注、清单、提示里的电话、邮箱，页面上自动能点（拨号、写信、开 Google 地图），写成普通文字就行，不用写链接标记。电话写全（带国家码或区号、有分隔），订单号、确认号写明是什么，免得被当成电话。
 - **预订**：`bookings[]` 自动排成按天的总表（跨多天的住宿、租车纵向合并）。每项 `{ id, category, date, startDate, endDate, time?, title, subtitle?, status, statusLabel, alert?, price?, confirmation?, cancelDeadline?, url?, notes, places?, passes? }`；`places` 是关联地点编号数组，点地图上该地点时地点卡里列出这项预订并直接显示二维码；`category`：`flight` / `stay` / `car` / `dining` / `ticket`；`status`：`booked` / `todo` / `optional` / `free`；`alert`：`watch` / `urgent`。
-- **时间轴凭证**：同日且地点相同的预订凭证直接出现在对应活动旁。要把凭证放到指定时段，用该时段的 `bookingId` 关联 `bookings[].id`，可用 `passLabels` 只显示选定凭证，按原凭证标签匹配。
+- **时间轴凭证**：在对应的活动时段用 `bookingId` 关联 `bookings[].id`，让门票和确认号显示在实际用票的时段。多种凭证分时使用时，让各时段关联同一预订，并用 `passLabels` 按原凭证标签指定各自显示的凭证。同一天已指定时段的预订只在指定时段显示。没有指定时段的旧数据仍按同日、同地点匹配。
 - **凭证**：`passes[]` 每项 `{ label, kind, value | src, meta? }`：`kind: "qr"` + `value` 自动生成可扫二维码，`value` 必须是从原始二维码解码出的内容（先解码核对再写），没有真实凭证就不放，不拿确认号伪造；一单多人多码就放多条（如「成人 1 / 成人 2 / 儿童」），浮层里可左右切换；`kind: "qr" | "barcode" | "image"` + `src: "./passes/文件.png"` 显示本地图片；`kind: "pdf"` + `src` 提供原件。点「凭证」弹出强制白底高对比浮层，深色模式下也能直接给闸机扫。
 - **清单**：`checklist[]` 分组 `{ id, title, items: [{ id, text, detail?, tag?, defaultDone? }] }`，`id` 全局不重复；勾选状态存在浏览器本地。`emergency[]` 紧急联系 `{ title, number?, tel?, detail, url? }`。
 - **预算**：`budget: { headline, currencyNote, links?, categories: [{ label, amount, amountNum, status, statusLabel, detail }] }`，`status`：`paid` / `booked` / `onsite` / `estimate`，`amountNum` 是画比例条用的数字。
@@ -72,7 +72,7 @@ description: >
 
 - 先问清：目的地、日期、出发地、人数（有没有小孩/老人）、节奏偏好、预算、已经订了什么。缺的信息用合理默认先排一版，在 `tip` 或 `notes` 里写明假设。
 - 营业时间、门票、交通时长、价格等会变的信息要查当前的官方来源再写；查不到写「待核实」，不编数字。
-- 每段地面交通填 `leg` 和明确的目的地，日程表会自动从当前位置打开 Google 地图；开车去停车场和走去入口是不同路段时，分别指向实际的停车场和入口。
+- 每段地面交通填 `leg` 和明确的目的地，日程表会自动从当前位置打开 Google 地图；开车去停车场和走去入口是不同路段时，分别指向实际的停车场和入口。普通商场停车可按需要简写在到达备注里；有单独停车预订、需现场付款或有独立导航目的地时，再单列停车安排。
 - 每天留缓冲（`buffer`）：换乘、排队、带孩子休息。时段首尾相接，不留空洞也不重叠。
 - 还没订的写成 `todo` 并给出截止提醒（`alert: "urgent"` 表示马上要订，`watch` 表示盯价格/余票）。
 

@@ -304,6 +304,8 @@ export function ItineraryTab({
     return span && span[0] <= currentDay && currentDay <= span[1];
   });
 
+  const assignedBookingIds = new Set(day.segments.map(segment => segment.bookingId));
+
   const bookingCoversDay = (b: BookingItem, date: string) => {
     const s = b.startDate ? dayDates.indexOf(b.startDate) : -1;
     const e = b.endDate ? dayDates.indexOf(b.endDate) : s;
@@ -826,7 +828,10 @@ export function ItineraryTab({
             return (
               <li key={option.place} onClick={unlessLink(() => { setPlaying(false); setPicked(null); map.current?.setView(p.pos, 13); openPlace(option.place); })}>
                 <button type="button" className="map-pin opt" aria-label={t('place.openTitle', { name: p.name })}>{t('map.optPin')}</button>
-                <span><b>{p.name}</b><Linked text={option.note} /></span>
+                <span>
+                  <b>{p.name}</b><Linked text={option.note} />
+                  {p.address?.trim() && <span className="itinerary-address"><AddressLink place={p} fallback="" /></span>}
+                </span>
               </li>
             );
           })}
@@ -840,10 +845,13 @@ export function ItineraryTab({
         </div>
         <ol className="v-timeline">
           {day.segments.map((seg, order) => {
-            const destination = seg.leg && seg.leg.mode !== 'flight' ? places[seg.leg.to] : undefined;
+            const destination = seg.leg ? places[seg.leg.to] : undefined;
+            const location = destination ?? (seg.place ? places[seg.place] : undefined);
             const segmentBookings = seg.bookingId
               ? bookings.filter(b => b.id === seg.bookingId)
-              : dayBookings.filter(b => seg.place && b.places?.includes(seg.place) && (b.passes?.length || b.confirmation?.trim()));
+              : dayBookings.filter(b =>
+                !assignedBookingIds.has(b.id) && seg.place && b.places?.includes(seg.place)
+                && (b.passes?.length || b.confirmation?.trim()));
             return (
               <li key={order} className={picked === order ? 'on' : undefined}>
                 <div className="v-row" onClick={unlessLink(() => pick(order))}>
@@ -860,6 +868,7 @@ export function ItineraryTab({
                       <span className={`v-kind ${seg.kind}`}>{seg.leg ? modeLabel(seg.leg.mode) : kindName(seg.kind)}</span>
                     </div>
                     {seg.note && <p className="desc" translate="no"><Linked text={seg.note} /></p>}
+                    {location?.address?.trim() && <span className="itinerary-address"><AddressLink place={location} fallback="" /></span>}
                   </div>
                 </div>
                 {segmentBookings.map(booking => {
@@ -884,7 +893,7 @@ export function ItineraryTab({
                     </div>
                   );
                 })}
-                {destination && (
+                {destination && seg.leg?.mode !== 'flight' && (
                   <a
                     className="place-link v-nav"
                     href={mapsDirections(destination, seg.leg?.mode)}

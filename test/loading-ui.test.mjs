@@ -39,7 +39,7 @@ test('行程页：读行程和地图时转圈，读失败给一句话不露原�
     await page.goto(`${base}/`);
     await page.waitForSelector('main .cb-loading');
     assert.doesNotMatch(await page.textContent('body'), /加载|Loading/);
-    assert.ok((await page.evaluate(() => getComputedStyle(document.querySelector('.cb-loading'), '::before').backgroundImage)).includes('svg'));
+    assert.deepEqual(await page.evaluate(() => { const s = getComputedStyle(document.querySelector('.cb-loading'), '::before'); return [s.width, s.animationName]; }), ['22px', 'cb-spin']);
     release();
     // 行程到了、地图还在等：地图区转圈
     await page.waitForSelector('.map-stage .cb-loading');

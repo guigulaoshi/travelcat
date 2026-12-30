@@ -84,7 +84,7 @@ export async function ensurePage(dir, { port = DEFAULT_PORT, tries = 10 } = {}) 
       if (inWorkBuddy()) return { url, port: p, started: false, foreground: `node "${fileURLToPath(import.meta.url)}" --serve "${travel}" --port ${p}` };
       return { url, port: p, started: true, ...(await start(travel, root, p)) };
     }
-    if (h.ok && h.mode === 'static' && real(h.dir) === root && await pageOk(url)) return { url, port: p, started: false };
+    if (h?.ok && h.mode === 'static' && h.dir && real(h.dir) === root && await pageOk(url)) return { url, port: p, started: false };
   }
   throw new Error(`${port}–${port + tries - 1} 的端口都被别的服务占了，用 --port 换一段`);
 }
@@ -105,6 +105,8 @@ export function howToOpen(url) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const args = process.argv.slice(2);
+  // 在 CatBox 里：页面就在右栏，另起的服务没人收、手机也打不开
+  if (process.env.CATBOX_API && process.env.CATBOX_TEST !== '1' && !args.includes('--serve')) { console.log('你在 CatBox 里：这一页就在右栏，不用另起服务，也别把 127.0.0.1 的网址给用户。'); process.exit(0); }
   const flag = n => { const i = args.indexOf(n); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
   const json = args.includes('--json') && args.splice(args.indexOf('--json'), 1);
   const serveDir = flag('--serve');

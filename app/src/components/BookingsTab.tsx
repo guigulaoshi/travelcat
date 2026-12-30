@@ -1,7 +1,8 @@
 import { resolveBookingSpan } from '../booking-dates';
 import { t } from '../i18n';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
+  ArrowRight,
   Barcode,
   Check,
   ChevronDown,
@@ -136,6 +137,8 @@ export function BookingsTab({
   const [activePass, setActivePass] = useState<{ booking: BookingItem; passes: PassAttachment[] } | null>(null);
   const [expandedId, setExpandedId] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string>('');
+  const matrixWrapRef = useRef<HTMLDivElement>(null);
+  const [scrollState, setScrollState] = useState({ scrollable: false, atEnd: true });
 
   const dayDates = useMemo(() => days.map(d => d.date), [days]);
 
@@ -157,6 +160,26 @@ export function BookingsTab({
     ],
     [daily, spanLanes],
   );
+
+  useEffect(() => {
+    const el = matrixWrapRef.current;
+    if (!el) return;
+    const sync = () => {
+      const scrollable = el.scrollWidth > el.clientWidth + 2;
+      const atEnd = !scrollable || el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+      setScrollState(prev => (prev.scrollable === scrollable && prev.atEnd === atEnd ? prev : { scrollable, atEnd }));
+    };
+    sync();
+    el.addEventListener('scroll', sync, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', sync);
+    return () => {
+      el.removeEventListener('scroll', sync);
+      ro?.disconnect();
+      window.removeEventListener('resize', sync);
+    };
+  }, [spanLanes.length, days.length, filter]);
 
   const copyConf = (item: BookingItem) => {
     if (!item.confirmation) return;
@@ -263,54 +286,71 @@ export function BookingsTab({
         ))}
       </div>
 
-      <div className="matrix-wrap">
-        <table
-          className={`booking-matrix${spanLanes.length ? ' has-lanes' : ''}`}
-          style={{ '--lanes': spanLanes.length } as CSSProperties}
+      {spanLanes.length > 0 && scrollState.scrollable && (
+        <button
+          type="button"
+          className="matrix-scroll-hint"
+          onClick={() => {
+            const el = matrixWrapRef.current;
+            if (!el) return;
+            el.scrollTo({ left: scrollState.atEnd ? 0 : el.scrollWidth, behavior: 'smooth' });
+          }}
         >
-          <colgroup>
-            <col className="col-date" />
-            <col className="col-daily" />
-            {spanLanes.map((_, idx) => (
-              <col key={idx} className="col-lane" />
-            ))}
-          </colgroup>
-          <thead>
-            <tr>
-              <th className="col-date">{t('book.date')}</th>
-              <th colSpan={allLanes.length}>{t('book.plan')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {days.map((day, rowIdx) => (
-              <tr key={day.date}>
-                <th scope="row" className="cell-date">
-                  <b>{day.date}</b>
-                  <small>{day.weekday}{day.shortTag ? ` · ${day.shortTag}` : ''}</small>
-                </th>
-                {allLanes.map(lane => {
-                  const slot = lane.map.get(rowIdx);
-                  if (slot === 'covered') return null;
-                  if (!slot) {
-                    return <td key={lane.key} className="cell-empty" />;
-                  }
-                  const isSpan = slot.rowSpan > 1;
-                  return (
-                    <td
-                      key={lane.key}
-                      rowSpan={slot.rowSpan}
-                      className={`cell-booked${lane.isPrimary ? ' is-daily' : ' is-lane'}${isSpan ? ' is-span' : ''}`}
-                    >
-                      <div className="cell-stack">
-                        {slot.items.map(item => renderItem(item))}
-                      </div>
-                    </td>
-                  );
-                })}
+          <span>{t('book.scrollHint')}</span>
+          <ArrowRight size={13} aria-hidden="true" />
+        </button>
+      )}
+
+      <div className="matrix-shell" data-scroll-more={scrollState.scrollable && !scrollState.atEnd ? 'true' : undefined}>
+        <div className="matrix-wrap" ref={matrixWrapRef}>
+          <table
+            className={`booking-matrix${spanLanes.length ? ' has-lanes' : ''}`}
+            style={{ '--lanes': spanLanes.length } as CSSProperties}
+          >
+            <colgroup>
+              <col className="col-date" />
+              <col className="col-daily" />
+              {spanLanes.map((_, idx) => (
+                <col key={idx} className="col-lane" />
+              ))}
+            </colgroup>
+            <thead>
+              <tr>
+                <th className="col-date">{t('book.date')}</th>
+                <th colSpan={allLanes.length}>{t('book.plan')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {days.map((day, rowIdx) => (
+                <tr key={day.date}>
+                  <th scope="row" className="cell-date">
+                    <b>{day.date}</b>
+                    <small>{day.weekday}{day.shortTag ? ` · ${day.shortTag}` : ''}</small>
+                  </th>
+                  {allLanes.map(lane => {
+                    const slot = lane.map.get(rowIdx);
+                    if (slot === 'covered') return null;
+                    if (!slot) {
+                      return <td key={lane.key} className="cell-empty" />;
+                    }
+                    const isSpan = slot.rowSpan > 1;
+                    return (
+                      <td
+                        key={lane.key}
+                        rowSpan={slot.rowSpan}
+                        className={`cell-booked${lane.isPrimary ? ' is-daily' : ' is-lane'}${isSpan ? ' is-span' : ''}`}
+                      >
+                        <div className="cell-stack">
+                          {slot.items.map(item => renderItem(item))}
+                        </div>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {outside.length > 0 && (

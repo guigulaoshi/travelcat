@@ -25,7 +25,8 @@ export function PrintAll({ trip, checked }: { trip: TripData; checked: Record<st
           <table className="pa-timeline">
             <tbody>
               {day.segments.map((seg, i) => {
-                const place = seg.place ? trip.places[seg.place] : undefined;
+                const placeId = seg.leg?.to ?? seg.place;
+                const place = placeId ? trip.places[placeId] : undefined;
                 return (
                   <tr key={i}>
                     <td className="pa-time">{seg.start}–{seg.end}<small>{formatMinutes(segLength(seg))}</small></td>

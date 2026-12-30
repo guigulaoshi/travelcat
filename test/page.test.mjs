@@ -39,6 +39,8 @@ const first = trip.days[0].date, second = trip.days[1].date;
 trip.startDate = `2030-${first.replace('/', '-')}`;
 const at = date => new Date(`2030-${date.replace('/', '-')}T12:00:00`);
 trip.days[1].segments[0].note = '找不到就打 +1 555-010-0111';
+const travelSegment = trip.days[1].segments.find(s => s.leg && s !== trip.days[1].segments[0]);
+trip.places[travelSegment.leg.to].address = '42 Junction Rd, Example City';
 trip.days[1].tip = '写信 help@example.com';
 trip.checklist[0].items[0].detail = '打 +1 555-010-0144 确认';
 trip.bookings[0].notes = '电话 +1 555-010-0122，订单号 555-555-0141';
@@ -66,11 +68,14 @@ const open = async (opts = {}, now = new Date('2029-01-01T12:00:00')) => {
 };
 const dayShown = f => f.locator('.day-date-label').textContent();
 
-test('逐日时间轴直接打开指定凭证，同地点活动显示当日凭证或无二维码确认号', { skip }, async () => {
+test('逐日时间轴只在指定时段显示已关联凭证，仍兼容按地点匹配的确认号', { skip }, async () => {
   const confPlace = 'sample-dinner';
   const prevSegs = trip.days[0].segments.length, prevBookings = trip.bookings.length;
   trip.places[confPlace] = { name: 'Sample dinner', pos: [35.01, 135.01] };
-  trip.days[0].segments.push({ start: '22:00', end: '23:00', label: 'Sample dinner', kind: 'act', place: confPlace });
+  trip.days[0].segments.push(
+    { start: '22:00', end: '22:15', label: 'Sample admission', kind: 'act', place: ticketPlace, bookingId: 'daily-ticket', passLabels: ['Admission', 'Skating'] },
+    { start: '22:15', end: '23:00', label: 'Sample dinner', kind: 'act', place: confPlace },
+  );
   trip.bookings.push(
     { id: 'conf-only', category: 'dining', date: first, startDate: first, title: 'Conf only dinner', status: 'booked', statusLabel: '已订', notes: '', places: [confPlace], confirmation: ' CONF-9876 ' },
     { id: 'blank-conf', category: 'dining', date: first, startDate: first, title: 'Blank conf dinner', status: 'booked', statusLabel: '已订', notes: '', places: [confPlace], confirmation: '   ' },
@@ -83,11 +88,13 @@ test('逐日时间轴直接打开指定凭证，同地点活动显示当日凭�
     const buttons = row => row.locator('.v-pass span');
     await buttons(rows.first()).first().waitFor();
     assert.deepEqual(await buttons(rows.first()).allTextContents(), ['Parking']);
-    assert.deepEqual(await buttons(rows.nth(1)).allTextContents(), ['Parking', 'Admission', 'Skating']);
+    assert.deepEqual(await buttons(rows.nth(1)).allTextContents(), []);
+    const admissionRow = rows.filter({ hasText: 'Sample admission' });
+    assert.deepEqual(await buttons(admissionRow).allTextContents(), ['Admission', 'Skating']);
     const confRow = rows.filter({ hasText: 'Sample dinner' });
     assert.equal(await confRow.locator('.v-pass').count(), 0);
     assert.deepEqual(await confRow.locator('.v-passes code').allTextContents(), ['CONF-9876']);
-    await rows.nth(1).getByRole('button', { name: /Skating/ }).click();
+    await admissionRow.getByRole('button', { name: /Skating/ }).click();
     await page.getByRole('dialog').waitFor();
     assert.match(await page.getByRole('dialog').innerText(), /Skating/);
     await page.keyboard.press('Escape');
@@ -195,6 +202,10 @@ test('文字里的电话、邮箱、地址点得开；点链接不会顺带勾�
     const link = href => page.locator(`.app-shell a[href="${href}"]`);
     for (const href of ['tel:+15550100111', 'mailto:help@example.com']) assert.equal(await link(href).getAttribute('target'), '_top', href);
     await page.evaluate(() => document.addEventListener('click', e => { if (e.target.closest('a')) e.preventDefault(); }));
+    const street = page.locator('.v-timeline .itinerary-address a', { hasText: '42 Junction Rd, Example City' }).first();
+    assert.equal(await street.textContent(), '42 Junction Rd, Example City');
+    await street.click();
+    assert.equal(await page.locator('.v-timeline li.on').count(), 0, '点地址不选中时段');
     await link('tel:+15550100111').click();
     assert.equal(await page.locator('.v-timeline li.on').count(), 0);
     await page.locator('.v-row').first().click();
@@ -247,6 +258,22 @@ test('打印：不许拆开的块都不大，放不下时不会整段挪走留�
     assert.equal(await page.locator('.map-stage').evaluate(m => getComputedStyle(m).isolation), 'isolate', '地图里的提示滚上去不盖住页签栏');
     await page.keyboard.press('Escape');
     await page.emulateMedia({ media: 'print' });
+    // 打印时隐藏时间轴里的交互式导航和电子票药丸按钮，保留纯文字地址与确认号
+    assert.ok(await page.locator('.v-pass').count() > 0, '第 1 天有电子票按钮');
+    assert.equal(
+      await page.evaluate(() => [...document.querySelectorAll('.v-nav, .v-pass')].filter(e => getComputedStyle(e).display !== 'none').length),
+      0,
+      '打印时隐藏导航和电子票按钮',
+    );
+    await page.locator('.cal-btn').nth(1).click();
+    assert.ok(await page.locator('.v-nav').count() > 0, '第 2 天有导航按钮');
+    assert.equal(
+      await page.evaluate(() => [...document.querySelectorAll('.v-nav, .v-pass')].filter(e => getComputedStyle(e).display !== 'none').length),
+      0,
+      '第 2 天打印时隐藏导航按钮',
+    );
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.itinerary-address')].some(e => getComputedStyle(e).display !== 'none')), '打印时保留地址文字');
+    await page.locator('.cal-btn').nth(0).click();
     // A4 去掉边距高约 1047 像素：不许拆的一块不超过三分之一页
     const big = () => page.evaluate(() => [...document.querySelectorAll('body *')].filter(e => getComputedStyle(e).breakInside.startsWith('avoid') && e.getBoundingClientRect().height > 349).map(e => `${e.className} ${Math.round(e.getBoundingClientRect().height)}`));
     for (const i of [0, 1, 2, 3]) {
@@ -256,6 +283,24 @@ test('打印：不许拆开的块都不大，放不下时不会整段挪走留�
     }
     await page.evaluate(() => document.documentElement.classList.add('print-everything'));
     assert.deepEqual(await big(), [], '打印全部');
+  } finally { await ctx.close(); }
+});
+
+test('窄屏 390px 预订页有跨天列时显示横向滑动提示与右侧渐隐遮罩，且整页不横向溢出', { skip }, async () => {
+  const { ctx, page } = await open({ viewport: { width: 390, height: 700 } });
+  try {
+    for (const [lang, hintRe] of [['zh', /左右滑动/], ['en', /Swipe/]]) {
+      await page.goto(`${base}/?lang=${lang}`);
+      await page.locator('.tab-btn').nth(1).click();
+      await page.locator('.booking-matrix.has-lanes').waitFor();
+      const hint = page.locator('.matrix-scroll-hint');
+      await hint.waitFor();
+      assert.match(await hint.textContent(), hintRe);
+      assert.equal(await page.locator('.matrix-shell').getAttribute('data-scroll-more'), 'true');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang} 整页不横向溢出`);
+      await page.locator('.matrix-wrap').evaluate(el => { el.scrollLeft = el.scrollWidth; el.dispatchEvent(new Event('scroll')); });
+      await page.waitForFunction(() => !document.querySelector('.matrix-shell')?.hasAttribute('data-scroll-more'));
+    }
   } finally { await ctx.close(); }
 });
 

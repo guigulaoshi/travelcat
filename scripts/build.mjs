@@ -99,5 +99,12 @@ if (await exists(passesDir)) {
 }
 
 console.log(`已生成旅行站点：${path.join(outDir, 'index.html')}`);
-// 通知 CatBox 外壳刷新右栏（「页面还没生成」说明页会自己换成真页面）；平台没开就算了
-await fetch(`${(process.env.CATBOX_API || `http://127.0.0.1:${process.env.CATBOX_PORT || 4500}`)}/api/ui/reload`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Catbox': '1' }, body: '{}', signal: AbortSignal.timeout(2000) }).catch(() => {});
+// 通知 CatBox 外壳刷新右栏（「页面还没生成」说明页会自己换成真页面）；脱离 CatBox 运行或平台没开时静默忽略
+const apiBase = (process.env.CATBOX_API || `http://127.0.0.1:${process.env.CATBOX_PORT || 4500}`).replace(/\/+$/, '');
+const reloadBody = process.env.CATBOX_EDIT_ID ? { id: process.env.CATBOX_EDIT_ID, tab: 'itinerary' } : {};
+await fetch(`${apiBase}/api/ui/reload`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'X-Catbox': '1' },
+  body: JSON.stringify(reloadBody),
+  signal: AbortSignal.timeout(1500),
+}).catch(() => {});
