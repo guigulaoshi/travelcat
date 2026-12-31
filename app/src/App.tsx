@@ -201,7 +201,7 @@ export function App() {
     return <main className="app-shell"><div className="error-box">{t('load.failed')}</div></main>;
   }
   if (!bundle) {
-    return <main className="app-shell"><div className="cb-loading" /></main>;
+    return <main className="app-shell"><div className="cb-loading cb-page" /></main>;
   }
 
   const { trip, routes, weather } = bundle;

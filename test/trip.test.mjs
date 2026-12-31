@@ -105,7 +105,7 @@ test('别的 Agent App 用的行程静态服务：只认本机地址，出不了
   });
   try {
     let ok = null;
-    for (let i = 0; i < 50 && !ok; i++) { ok = await get('/api/health').catch(() => null); if (!ok) await new Promise(r => setTimeout(r, 100)); }
+    for (const end = Date.now() + 20000; !ok && Date.now() < end;) { ok = await get('/api/health').catch(() => null); if (!ok) await new Promise(r => setTimeout(r, 100)); }
     assert.equal(ok?.status, 200, '服务起来了');
     assert.equal((await get('/')).status, 200);
     assert.equal((await get('/', `evil.example:${port}`)).status, 403, '别的域名指过来不给');

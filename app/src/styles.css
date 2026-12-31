@@ -1545,7 +1545,7 @@ html[data-mode="dark"] .map-stage .leaflet-container .leaflet-control-attributio
 .app-footer > span:last-child, .app-footer .nobr { white-space: nowrap; }
 
 .error-box { text-align: center; padding: 36px 16px; color: var(--ink2); }
-.map-stage .map-loading { position: absolute; inset: 0; z-index: 500; pointer-events: none; }
+.map-stage .map-loading { z-index: 500; }
 
 /* 打印钮的小菜单：这一页 / 全部 */
 .print-wrap { position: relative; flex: none; }

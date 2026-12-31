@@ -7,7 +7,7 @@ import { mapsSearch, splitContacts } from '../app/src/contacts.js';
 test('识别规则和源头（平台 lib/agent/chat.js）一字不差', async t => {
   const src = await readFile(new URL('../../../platform/lib/agent/chat.js', import.meta.url), 'utf8').catch(() => null);
   if (src === null) return t.skip('脱离平台单独用，没有源头可比');
-  const from = src.indexOf('const PHONE_RE'), to = src.indexOf('// 画好的一块里，普通文字中的号码');
+  const from = src.indexOf('const PHONE_RE'), to = src.indexOf('// phones:end');
   assert.ok(from > 0 && to > from, '源头里找不到这一段');
   const mine = await readFile(new URL('../app/src/contacts.js', import.meta.url), 'utf8');
   assert.equal(mine.split('// —— 照抄开始 ——\n')[1].split('// —— 照抄结束 ——')[0], src.slice(from, to), '先改源头，再整段抄到 app/src/contacts.js');

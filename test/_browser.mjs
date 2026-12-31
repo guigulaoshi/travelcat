@@ -50,11 +50,13 @@ function loadPlaywright() {
 
 export async function openBrowser() {
   const pw = loadPlaywright();
-  if (!pw) return null;
+  if (!pw) return missing('没装 Playwright');
   const exe = headlessShell();
   try {
     return await pw.chromium.launch({ headless: true, ...(exe ? { executablePath: exe } : {}) });
-  } catch {
-    return null;
+  } catch (e) {
+    return missing(`无头浏览器起不来：${e.message}`);
   }
 }
+// 平时缺浏览器就跳过；推送档（CATBOX_NEED_BROWSER）里算没过，不能整批没测还说全过
+function missing(why) { if (process.env.CATBOX_NEED_BROWSER === '1') throw new Error(why); return null; }

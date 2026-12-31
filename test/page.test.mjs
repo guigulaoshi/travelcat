@@ -111,7 +111,8 @@ test('逐日时间轴只在指定时段显示已关联凭证，仍兼容按地�
 });
 
 test('页面被外壳换个网址重新载入：还在原来那天、那个页签、那个滚动位置；勾选还在', { skip }, async () => {
-  const { ctx, page } = await open();
+  // 改过的行程做完一律还原：没过时也不连累后面几条
+  const kept = JSON.stringify(trip), { ctx, page } = await open();
   try {
     const frame = page.frameLocator('#f');
     let n = 0;
@@ -169,15 +170,12 @@ test('页面被外壳换个网址重新载入：还在原来那天、那个页�
     await page.setViewportSize(size);
 
     // 换了一趟行程（编号不同）：不带着上一趟的位置
-    const was = trip.id;
     trip.id = 'another';
     await build();
     await load();
     assert.equal(await frame.locator('.tab-btn').first().getAttribute('aria-selected'), 'true');
     assert.match(await dayShown(frame), new RegExp(`^${first}`));
-    trip.id = was;
-    await build();
-  } finally { await ctx.close(); }
+  } finally { Object.assign(trip, JSON.parse(kept)); await build(); await ctx.close(); }
 });
 
 test('没有记住时：旅行期间打开今天，平时第一天；昨天选的那天隔天作废', { skip }, async () => {

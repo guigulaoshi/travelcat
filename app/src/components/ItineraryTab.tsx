@@ -713,7 +713,7 @@ export function ItineraryTab({
       {/* 3. 互动路线地图 */}
       <div className="map-stage">
         <div className="map-canvas" ref={holder} role="application" aria-label={t('map.aria', { date: day.date })} />
-        {mapState === 'loading' && <div className="cb-loading map-loading" />}
+        {mapState === 'loading' && <div className="cb-loading cb-cover map-loading" />}
         {mapState === 'failed' && <p className="map-fallback">{t('map.failed')}</p>}
         {mapState === 'ready' && !place && <span className="map-hint">{t('map.hint')}</span>}
       </div>
